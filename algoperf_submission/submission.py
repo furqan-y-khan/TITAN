@@ -82,7 +82,7 @@ _BATCH_SIZES: Dict[str, int] = {
     "wmt": 128,
     "finewebedu_lm": 64,
     "cifar": 128,
-    "mnist": 16,
+    "mnist": 1024,
 }
 
 _WORKLOAD_SIG_CACHE: Dict[Tuple[int, int, int], Tuple[bool, bool, bool]] = {}
@@ -218,6 +218,7 @@ def init_optimizer_state(
     del rng
 
     lr = float(hyperparameters.learning_rate)
+    matrix_lr = float(getattr(hyperparameters, "matrix_lr", lr))
     weight_decay = float(getattr(hyperparameters, "weight_decay", 0.01))
     one_minus_beta1 = float(getattr(hyperparameters, "one_minus_beta1", 0.1))
     beta1 = max(0.0, min(0.9999, 1.0 - one_minus_beta1))
@@ -266,6 +267,9 @@ def init_optimizer_state(
                         "conv_mode": False,
                     }
                 )
+
+    for grp in param_groups:
+        grp["lr"] = matrix_lr if grp.get("matrix_mode", False) else lr
 
     optimizer = TITAN(
         param_groups,
