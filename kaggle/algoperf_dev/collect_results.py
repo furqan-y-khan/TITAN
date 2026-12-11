@@ -155,6 +155,7 @@ def build_log(checks_dir: Path, mnist_dir: Path, cifar_dir: Path) -> str:
     cifar_done = _load_json(cifar_logs / "DONE.json") or {}
 
     titan_sha = mnist_done.get("titan_sha") or checks_done.get("titan_sha") or "unknown"
+    cifar_sha = cifar_done.get("titan_sha") or "unknown"
     bench_sha = (
         mnist_done.get("benchmark_sha")
         or checks_done.get("benchmark_sha")
@@ -170,7 +171,10 @@ def build_log(checks_dir: Path, mnist_dir: Path, cifar_dir: Path) -> str:
     header = (
         "TITAN AlgoPerf development-workload verification (issues #9 and #10)\n"
         f"Generated: {datetime.now(timezone.utc).isoformat()}\n"
-        f"Submission code: furqan-y-khan/TITAN@{titan_sha}\n"
+        f"Submission code: furqan-y-khan/TITAN - checks/mnist kernels at {titan_sha}, "
+        f"cifar kernel at {cifar_sha}\n"
+        "  (the harness changed between those commits; the submission bytes are\n"
+        "  identical - see the SHA256 digests below)\n"
         f"Benchmark: mlcommons/algorithmic-efficiency@{bench_sha}\n"
         f"Kernels: {KERNEL_URLS['checks']} (CPU); "
         f"{KERNEL_URLS['mnist']} (GPU, mnist); "
@@ -180,7 +184,12 @@ def build_log(checks_dir: Path, mnist_dir: Path, cifar_dir: Path) -> str:
         "benchmark, and after the two upstream fixes documented in\n"
         "algoperf_submission/patches/.  Only the benchmark data pipeline is\n"
         "patched; the TITAN submission bytes are identical in every run (their\n"
-        "SHA256 digests are printed below and in every kernel log).\n"
+        "SHA256 digests are printed below and in every kernel log).\n\n"
+        "Harness note: on Kaggle's torch 2.11.0+cu130 image the upstream\n"
+        "submission_runner.py aborts with SIGFPE when it starts a second tuning\n"
+        "trial in the same process (CUDA workspace reset in _reset_cuda_mem).\n"
+        "Each tuning configuration is therefore run in its own process. This is\n"
+        "a harness workaround only and does not change the per-trial numbers.\n"
     )
 
     findings = [
@@ -265,7 +274,8 @@ def build_log(checks_dir: Path, mnist_dir: Path, cifar_dir: Path) -> str:
             ),
         ),
         _section(
-            "9. CIFAR screening at the cosine horizon (5 configs, patched harness)",
+            "9. CIFAR screening at the cosine horizon (5 requested; 1 completed "
+            "before the image's SIGFPE)",
             _trial_table("cifar_screening", cifar_screening)
             + _hparams_block("cifar_screening", cifar_screening)
             + _selection(

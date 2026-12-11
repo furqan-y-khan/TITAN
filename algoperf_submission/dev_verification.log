@@ -1,302 +1,365 @@
-=== 1. AlgoPerf submission_checker.py ===
+TITAN AlgoPerf development-workload verification (issues #9 and #10)
+Generated: 2026-12-11T11:30:53.647970+00:00
+Submission code: furqan-y-khan/TITAN - checks/mnist kernels at 831299a1cf1154453458778c8354687356a88a9a, cifar kernel at d72de5e78af109628e1034d6d1b5bba0e376f317
+  (the harness changed between those commits; the submission bytes are
+  identical - see the SHA256 digests below)
+Benchmark: mlcommons/algorithmic-efficiency@58491177c1a0cfcf75f6b2331c512a7d6facd842
+Kernels: https://www.kaggle.com/code/furkaan309/titan-algoperf-checks (CPU); https://www.kaggle.com/code/furkaan309/titan-algoperf-mnist-dev (GPU, mnist); https://www.kaggle.com/code/furkaan309/titan-algoperf-cifar-dev (GPU, cifar)
+Patches: algoperf_submission/patches/*.patch
+
+The mnist and cifar dev workloads are run twice: on the pristine
+benchmark, and after the two upstream fixes documented in
+algoperf_submission/patches/.  Only the benchmark data pipeline is
+patched; the TITAN submission bytes are identical in every run (their
+SHA256 digests are printed below and in every kernel log).
+
+Harness note: on Kaggle's torch 2.11.0+cu130 image the upstream
+submission_runner.py aborts with SIGFPE when it starts a second tuning
+trial in the same process (CUDA workspace reset in _reset_cuda_mem).
+Each tuning configuration is therefore run in its own process. This is
+a harness workaround only and does not change the per-trial numbers.
+
+FINDINGS
+
+- mnist, pristine harness: best validation 0.9498 misses the 0.97 target.
+- mnist, with input-scaling fix: best validation 0.9720 reaches the 0.97 target.
+- mnist matrix_lr sweep, pristine harness: best validation 0.9560 misses the 0.97 target.
+- cifar, screening at the cosine horizon: best validation 0.8930 reaches the 0.85 target.
+- cifar, official budget with the winning config: best validation 0.8920 reaches the 0.85 target.
+
+The pristine mnist ceiling is reproduced by the upstream development
+algorithm as well (see the previous committed log), which rules out the
+TITAN learning-rate range as the cause.  The fix is the missing /255.0
+in the benchmark's MNIST preprocessing.  The cifar workload cannot start
+on the pristine harness at all; the pipeline fix restores it.
+
+------------------------------------------------------------------------------
+1. Environment (Kaggle)
+------------------------------------------------------------------------------
+
+mode: checks
+titan_sha: 831299a1cf1154453458778c8354687356a88a9a
+benchmark_sha: 58491177c1a0cfcf75f6b2331c512a7d6facd842
+work_root: /kaggle/working
+submission_sha256: {"__init__.py": "a126a3df70c87f9e754c6583de9faf81ce2f5c2149a9249819e06a7dfe5fe5b6", "requirements.txt": "b4cd0e5d107d1cd73783aa8dd4afaa12d4ae4da349ef0dd07a575e2f25e40448", "submission.py": "12a01985cbb2b8dd734a2c9137881f350b58222a169ff4ca70f578b9b3e3d823", "submission_info.yml": "e1712494dfbb10e82061a2429b10dd38b3c85453b61b8ff60b512c8489b1a376", "titan_optimizer.py": "b0156e9cdd7fc3b646aa13365800642734fba4f15087200d951c739d5bf00c9c", "tuning_search_space.json": "afff21f1d1b266211c29e7b1a749af40b07c5a926cd993719c9372ded7130f6a"}
+
+$ uname -a
+Linux 3eb756c838c6 6.18.55+ #1 SMP Wed Nov  4 17:28:35 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+
+$ nproc
+4
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:            31Gi       896Mi        26Gi       1.2Mi       4.4Gi        30Gi
+Swap:             0B          0B          0B
+
+$ df -h /kaggle/working
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/loop2       20G  204K   20G   1% /kaggle/working
+
+$ nvidia-smi
+<failed: [Errno 2] No such file or directory: 'nvidia-smi'>
+
+$ /usr/bin/python3 -V
+Python 3.13.18
+
+
+mode: mnist
+titan_sha: 831299a1cf1154453458778c8354687356a88a9a
+benchmark_sha: 58491177c1a0cfcf75f6b2331c512a7d6facd842
+work_root: /kaggle/working
+submission_sha256: {"__init__.py": "a126a3df70c87f9e754c6583de9faf81ce2f5c2149a9249819e06a7dfe5fe5b6", "requirements.txt": "b4cd0e5d107d1cd73783aa8dd4afaa12d4ae4da349ef0dd07a575e2f25e40448", "submission.py": "12a01985cbb2b8dd734a2c9137881f350b58222a169ff4ca70f578b9b3e3d823", "titan_optimizer.py": "b0156e9cdd7fc3b646aa13365800642734fba4f15087200d951c739d5bf00c9c", "tuning_search_space.json": "afff21f1d1b266211c29e7b1a749af40b07c5a926cd993719c9372ded7130f6a"}
+
+$ uname -a
+Linux 92858745bde4 6.18.55+ #1 SMP Wed Nov  4 17:28:35 UTC 2026 x86_64 x86_64 x86_64 GNU/Linux
+
+$ nproc
+4
+
+$ free -h
+               total        used        free      shared  buff/cache   available
+Mem:            31Gi       1.1Gi        25Gi       1.3Mi       4.8Gi        30Gi
+Swap:             0B          0B          0B
+
+$ df -h /kaggle/working
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/loop2       20G  200K   20G   1% /kaggle/working
+
+$ nvidia-smi
+Fri Dec 11 11:04:19 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.178.04             Driver Version: 580.178.04     CUDA Version: 13.0     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  Tesla T4                       Off |   00000000:00:04.0 Off |                    0 |
+| N/A   57C    P8             12W /   70W |       0MiB /  15360MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+|   1  Tesla T4                       Off |   00000000:00:05.0 Off |                    0 |
+| N/A   54C    P8             11W /   70W |       0MiB /  15360MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+
+$ /usr/bin/python3 -V
+Python 3.13.16
+
+
+==============================================================================
+2. submission_checker.py
+==============================================================================
+
 INFO - Running repository checks.
 INFO - ALL CHECKS PASSED.
 
-=== 2. AlgoPerf Dev Workload: mnist (TITAN PyTorch, external tuning, 3 trials, bs=1024 + matrix_lr) ===
-WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
-I0000 00:00:1796192373.133641   20732 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
-WARNING: All log messages before absl::InitializeLog() is called are written to STDERR
-I0000 00:00:1796192375.559510   20732 port.cc:153] oneDNN custom operations are on. You may see slightly different numerical results due to floating-point round-off errors from different computation orders. To turn them off, set the environment variable `TF_ENABLE_ONEDNN_OPTS=0`.
-I1202 11:49:44.126942 20732 logger_utils.py:84] Creating experiment directory at ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch.
-I1202 11:49:44.203962 20732 submission_runner.py:669] Using RNG seed 3202315931
-I1202 11:49:44.205366 20732 submission_runner.py:678] --- Tuning run 1/3 ---
-I1202 11:49:44.205577 20732 submission_runner.py:683] Creating tuning directory at ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1.
-I1202 11:49:44.206693 20732 logger_utils.py:102] Saving hparams to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\hparams.json.
-I1202 11:49:44.422941 20732 submission_runner.py:242] Initializing dataset.
-I1202 11:49:44.423166 20732 submission_runner.py:251] Initializing model.
-I1202 11:49:45.183015 20732 submission_runner.py:294] Initializing optimizer.
-I1202 11:49:47.190693 20732 submission_runner.py:299] Initializing metrics bundle.
-I1202 11:49:47.191126 20732 submission_runner.py:321] Initializing checkpoint and logger.
-I1202 11:49:47.193052 20732 submission_runner.py:344] Saving meta data to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\meta_data_0.json.
-I1202 11:49:47.525478 20732 logger_utils.py:202] Unable to record cpu information. Continuing without it.
-I1202 11:49:47.604942 20732 submission_runner.py:348] Saving flags to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\flags_0.json.
-I1202 11:49:47.639603 20732 submission_runner.py:359] Starting training loop.
-I1202 11:49:48.042098 20732 dataset_info.py:711] Load dataset info from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:49:48.051404 20732 reader.py:262] Creating a tf.data.Dataset reading 1 files located in folders: C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1.
-I1202 11:49:48.137917 20732 logging_logger.py:49] Constructing tf.data.Dataset mnist for split train[:50000], from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:49:50.045830 20732 spec.py:333] Evaluating on the training split.
-I1202 11:49:50.048409 20732 dataset_info.py:711] Load dataset info from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:49:50.055466 20732 reader.py:262] Creating a tf.data.Dataset reading 1 files located in folders: C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1.
-I1202 11:49:50.107478 20732 logging_logger.py:49] Constructing tf.data.Dataset mnist for split train[:50000], from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:49:52.461408 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:49:52.463964 20732 dataset_info.py:711] Load dataset info from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:49:52.471869 20732 reader.py:262] Creating a tf.data.Dataset reading 1 files located in folders: C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1.
-I1202 11:49:52.558987 20732 logging_logger.py:49] Constructing tf.data.Dataset mnist for split train[50000:], from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:49:52.888267 20732 spec.py:363] Evaluating on the test split.
-I1202 11:49:52.889938 20732 dataset_info.py:711] Load dataset info from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:49:52.895931 20732 reader.py:262] Creating a tf.data.Dataset reading 1 files located in folders: C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1.
-I1202 11:49:52.964272 20732 logging_logger.py:49] Constructing tf.data.Dataset mnist for split test, from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:49:53.331776 20732 submission_runner.py:516] Time since start: 5.69s, 	Step: 1, 	{'train/accuracy': 0.0943, 'train/loss': 2.374810546875, 'validation/accuracy': 0.0945, 'validation/loss': 2.376542578125, 'validation/num_examples': 10000, 'test/accuracy': 0.0923, 'test/loss': 2.377805078125, 'test/num_examples': 10000, 'score': 2.1273128986358643, 'total_duration': 5.6920130252838135, 'accumulated_submission_time': 2.1273128986358643, 'accumulated_eval_time': 3.2857930660247803, 'accumulated_logging_time': 0}
-I1202 11:49:53.386275 12108 logging_writer.py:48] [1] accumulated_eval_time=3.28579, accumulated_logging_time=0, accumulated_submission_time=2.12731, global_step=1, preemption_count=0, score=2.12731, test/accuracy=0.0923, test/loss=2.37781, test/num_examples=10000, total_duration=5.69201, train/accuracy=0.0943, train/loss=2.37481, validation/accuracy=0.0945, validation/loss=2.37654, validation/num_examples=10000
-I1202 11:49:53.535878 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\checkpoint_1.
-I1202 11:50:03.619874 20732 spec.py:333] Evaluating on the training split.
-I1202 11:50:03.641412 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:50:03.662524 20732 spec.py:363] Evaluating on the test split.
-I1202 11:50:03.693541 20732 submission_runner.py:516] Time since start: 16.05s, 	Step: 634, 	{'train/accuracy': 0.9378, 'train/loss': 0.332083642578125, 'validation/accuracy': 0.9316, 'validation/loss': 0.3477460205078125, 'validation/num_examples': 10000, 'test/accuracy': 0.9351, 'test/loss': 0.337317529296875, 'test/num_examples': 10000, 'score': 11.64357590675354, 'total_duration': 16.053865909576416, 'accumulated_submission_time': 11.64357590675354, 'accumulated_eval_time': 3.359384536743164, 'accumulated_logging_time': 0.20299315452575684}
-I1202 11:50:03.804181  5492 logging_writer.py:48] [634] accumulated_eval_time=3.35938, accumulated_logging_time=0.202993, accumulated_submission_time=11.6436, global_step=634, preemption_count=0, score=11.6436, test/accuracy=0.9351, test/loss=0.337318, test/num_examples=10000, total_duration=16.0539, train/accuracy=0.9378, train/loss=0.332084, validation/accuracy=0.9316, validation/loss=0.347746, validation/num_examples=10000
-I1202 11:50:03.839280 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\checkpoint_634.
-I1202 11:50:13.948215 20732 spec.py:333] Evaluating on the training split.
-I1202 11:50:13.966938 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:50:13.986129 20732 spec.py:363] Evaluating on the test split.
-I1202 11:50:14.020860 20732 submission_runner.py:516] Time since start: 26.38s, 	Step: 1306, 	{'train/accuracy': 0.9556, 'train/loss': 0.26225595703125, 'validation/accuracy': 0.946, 'validation/loss': 0.2901458740234375, 'validation/num_examples': 10000, 'test/accuracy': 0.9484, 'test/loss': 0.277367822265625, 'test/num_examples': 10000, 'score': 21.212416410446167, 'total_duration': 26.380906343460083, 'accumulated_submission_time': 21.212416410446167, 'accumulated_eval_time': 3.4316680431365967, 'accumulated_logging_time': 0.3485739231109619}
-I1202 11:50:14.137080 30684 logging_writer.py:48] [1306] accumulated_eval_time=3.43167, accumulated_logging_time=0.348574, accumulated_submission_time=21.2124, global_step=1306, preemption_count=0, score=21.2124, test/accuracy=0.9484, test/loss=0.277368, test/num_examples=10000, total_duration=26.3809, train/accuracy=0.9556, train/loss=0.262256, validation/accuracy=0.946, validation/loss=0.290146, validation/num_examples=10000
-I1202 11:50:14.175708 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\checkpoint_1306.
-I1202 11:50:24.297179 20732 spec.py:333] Evaluating on the training split.
-I1202 11:50:24.318200 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:50:24.337289 20732 spec.py:363] Evaluating on the test split.
-I1202 11:50:24.369334 20732 submission_runner.py:516] Time since start: 36.73s, 	Step: 1963, 	{'train/accuracy': 0.9597, 'train/loss': 0.2449824462890625, 'validation/accuracy': 0.9538, 'validation/loss': 0.2715861328125, 'validation/num_examples': 10000, 'test/accuracy': 0.9536, 'test/loss': 0.26364072265625, 'test/num_examples': 10000, 'score': 30.78097414970398, 'total_duration': 36.72964572906494, 'accumulated_submission_time': 30.78097414970398, 'accumulated_eval_time': 3.5037217140197754, 'accumulated_logging_time': 0.4981420040130615}
-I1202 11:50:24.520765 10328 logging_writer.py:48] [1963] accumulated_eval_time=3.50372, accumulated_logging_time=0.498142, accumulated_submission_time=30.781, global_step=1963, preemption_count=0, score=30.781, test/accuracy=0.9536, test/loss=0.263641, test/num_examples=10000, total_duration=36.7296, train/accuracy=0.9597, train/loss=0.244982, validation/accuracy=0.9538, validation/loss=0.271586, validation/num_examples=10000
-I1202 11:50:24.553831 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\checkpoint_1963.
-I1202 11:50:34.632866 20732 spec.py:333] Evaluating on the training split.
-I1202 11:50:34.662000 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:50:34.683565 20732 spec.py:363] Evaluating on the test split.
-I1202 11:50:34.713338 20732 submission_runner.py:516] Time since start: 47.07s, 	Step: 2645, 	{'train/accuracy': 0.969, 'train/loss': 0.220436083984375, 'validation/accuracy': 0.9575, 'validation/loss': 0.253133251953125, 'validation/num_examples': 10000, 'test/accuracy': 0.9599, 'test/loss': 0.24551689453125, 'test/num_examples': 10000, 'score': 40.30975604057312, 'total_duration': 47.07368278503418, 'accumulated_submission_time': 40.30975604057312, 'accumulated_eval_time': 3.5841431617736816, 'accumulated_logging_time': 0.6824100017547607}
-I1202 11:50:34.784956  5748 logging_writer.py:48] [2645] accumulated_eval_time=3.58414, accumulated_logging_time=0.68241, accumulated_submission_time=40.3098, global_step=2645, preemption_count=0, score=40.3098, test/accuracy=0.9599, test/loss=0.245517, test/num_examples=10000, total_duration=47.0737, train/accuracy=0.969, train/loss=0.220436, validation/accuracy=0.9575, validation/loss=0.253133, validation/num_examples=10000
-I1202 11:50:34.843222 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\checkpoint_2645.
-I1202 11:50:44.993621 20732 spec.py:333] Evaluating on the training split.
-I1202 11:50:45.013267 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:50:45.033077 20732 spec.py:363] Evaluating on the test split.
-I1202 11:50:45.060537 20732 submission_runner.py:516] Time since start: 57.42s, 	Step: 3305, 	{'train/accuracy': 0.9746, 'train/loss': 0.2046927490234375, 'validation/accuracy': 0.9595, 'validation/loss': 0.238637548828125, 'validation/num_examples': 10000, 'test/accuracy': 0.9599, 'test/loss': 0.235178173828125, 'test/num_examples': 10000, 'score': 49.905895709991455, 'total_duration': 57.420817852020264, 'accumulated_submission_time': 49.905895709991455, 'accumulated_eval_time': 3.6509335041046143, 'accumulated_logging_time': 0.8125514984130859}
-I1202 11:50:45.187489 26904 logging_writer.py:48] [3305] accumulated_eval_time=3.65093, accumulated_logging_time=0.812551, accumulated_submission_time=49.9059, global_step=3305, preemption_count=0, score=49.9059, test/accuracy=0.9599, test/loss=0.235178, test/num_examples=10000, total_duration=57.4208, train/accuracy=0.9746, train/loss=0.204693, validation/accuracy=0.9595, validation/loss=0.238638, validation/num_examples=10000
-I1202 11:50:45.222500 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\checkpoint_3305.
-I1202 11:50:55.325872 20732 spec.py:333] Evaluating on the training split.
-I1202 11:50:55.345494 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:50:55.372510 20732 spec.py:363] Evaluating on the test split.
-I1202 11:50:55.408114 20732 submission_runner.py:516] Time since start: 67.77s, 	Step: 3967, 	{'train/accuracy': 0.9779, 'train/loss': 0.192038134765625, 'validation/accuracy': 0.9604, 'validation/loss': 0.234520751953125, 'validation/num_examples': 10000, 'test/accuracy': 0.9621, 'test/loss': 0.2272108154296875, 'test/num_examples': 10000, 'score': 59.468045711517334, 'total_duration': 67.76838278770447, 'accumulated_submission_time': 59.468045711517334, 'accumulated_eval_time': 3.7330429553985596, 'accumulated_logging_time': 0.9744277000427246}
-I1202 11:50:55.511947  9676 logging_writer.py:48] [3967] accumulated_eval_time=3.73304, accumulated_logging_time=0.974428, accumulated_submission_time=59.468, global_step=3967, preemption_count=0, score=59.468, test/accuracy=0.9621, test/loss=0.227211, test/num_examples=10000, total_duration=67.7684, train/accuracy=0.9779, train/loss=0.192038, validation/accuracy=0.9604, validation/loss=0.234521, validation/num_examples=10000
-I1202 11:50:55.563718 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\checkpoint_3967.
-I1202 11:51:05.451944 28720 logging_writer.py:48] [4630] global_step=4630, preemption_count=0, score=69.0443
-I1202 11:51:05.469490 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_1\checkpoint_4630.
-I1202 11:51:05.527931 20732 submission_runner.py:721] Tuning trial 1/3
-I1202 11:51:05.528157 20732 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0004948747615659228, matrix_lr=0.008885863371044304, one_minus_beta1=0.060163525804631544, beta2=0.98, weight_decay=0.00046619282772035703, warmup_factor=0.05, ns_steps=5, conv_mode=True, label_smoothing=0.1, dropout_rate=0.1)
-I1202 11:51:05.528481 20732 submission_runner.py:723] Metrics: {'eval_results': [(1, {'train/accuracy': 0.0943, 'train/loss': 2.374810546875, 'validation/accuracy': 0.0945, 'validation/loss': 2.376542578125, 'validation/num_examples': 10000, 'test/accuracy': 0.0923, 'test/loss': 2.377805078125, 'test/num_examples': 10000, 'score': 2.1273128986358643, 'total_duration': 5.6920130252838135, 'accumulated_submission_time': 2.1273128986358643, 'accumulated_eval_time': 3.2857930660247803, 'accumulated_logging_time': 0, 'global_step': 1, 'preemption_count': 0}), (634, {'train/accuracy': 0.9378, 'train/loss': 0.332083642578125, 'validation/accuracy': 0.9316, 'validation/loss': 0.3477460205078125, 'validation/num_examples': 10000, 'test/accuracy': 0.9351, 'test/loss': 0.337317529296875, 'test/num_examples': 10000, 'score': 11.64357590675354, 'total_duration': 16.053865909576416, 'accumulated_submission_time': 11.64357590675354, 'accumulated_eval_time': 3.359384536743164, 'accumulated_logging_time': 0.20299315452575684, 'global_step': 634, 'preemption_count': 0}), (1306, {'train/accuracy': 0.9556, 'train/loss': 0.26225595703125, 'validation/accuracy': 0.946, 'validation/loss': 0.2901458740234375, 'validation/num_examples': 10000, 'test/accuracy': 0.9484, 'test/loss': 0.277367822265625, 'test/num_examples': 10000, 'score': 21.212416410446167, 'total_duration': 26.380906343460083, 'accumulated_submission_time': 21.212416410446167, 'accumulated_eval_time': 3.4316680431365967, 'accumulated_logging_time': 0.3485739231109619, 'global_step': 1306, 'preemption_count': 0}), (1963, {'train/accuracy': 0.9597, 'train/loss': 0.2449824462890625, 'validation/accuracy': 0.9538, 'validation/loss': 0.2715861328125, 'validation/num_examples': 10000, 'test/accuracy': 0.9536, 'test/loss': 0.26364072265625, 'test/num_examples': 10000, 'score': 30.78097414970398, 'total_duration': 36.72964572906494, 'accumulated_submission_time': 30.78097414970398, 'accumulated_eval_time': 3.5037217140197754, 'accumulated_logging_time': 0.4981420040130615, 'global_step': 1963, 'preemption_count': 0}), (2645, {'train/accuracy': 0.969, 'train/loss': 0.220436083984375, 'validation/accuracy': 0.9575, 'validation/loss': 0.253133251953125, 'validation/num_examples': 10000, 'test/accuracy': 0.9599, 'test/loss': 0.24551689453125, 'test/num_examples': 10000, 'score': 40.30975604057312, 'total_duration': 47.07368278503418, 'accumulated_submission_time': 40.30975604057312, 'accumulated_eval_time': 3.5841431617736816, 'accumulated_logging_time': 0.6824100017547607, 'global_step': 2645, 'preemption_count': 0}), (3305, {'train/accuracy': 0.9746, 'train/loss': 0.2046927490234375, 'validation/accuracy': 0.9595, 'validation/loss': 0.238637548828125, 'validation/num_examples': 10000, 'test/accuracy': 0.9599, 'test/loss': 0.235178173828125, 'test/num_examples': 10000, 'score': 49.905895709991455, 'total_duration': 57.420817852020264, 'accumulated_submission_time': 49.905895709991455, 'accumulated_eval_time': 3.6509335041046143, 'accumulated_logging_time': 0.8125514984130859, 'global_step': 3305, 'preemption_count': 0}), (3967, {'train/accuracy': 0.9779, 'train/loss': 0.192038134765625, 'validation/accuracy': 0.9604, 'validation/loss': 0.234520751953125, 'validation/num_examples': 10000, 'test/accuracy': 0.9621, 'test/loss': 0.2272108154296875, 'test/num_examples': 10000, 'score': 59.468045711517334, 'total_duration': 67.76838278770447, 'accumulated_submission_time': 59.468045711517334, 'accumulated_eval_time': 3.7330429553985596, 'accumulated_logging_time': 0.9744277000427246, 'global_step': 3967, 'preemption_count': 0})], 'global_step': 4630}
-I1202 11:51:05.528630 20732 submission_runner.py:724] Timing: 69.04428935050964
-I1202 11:51:05.528716 20732 submission_runner.py:726] Total number of evals: 7
-I1202 11:51:05.528797 20732 submission_runner.py:727] ====================
-I1202 11:51:05.528885 20732 submission_runner.py:669] Using RNG seed 3202315931
-I1202 11:51:05.530018 20732 submission_runner.py:678] --- Tuning run 2/3 ---
-I1202 11:51:05.530179 20732 submission_runner.py:683] Creating tuning directory at ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2.
-I1202 11:51:05.532655 20732 logger_utils.py:102] Saving hparams to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\hparams.json.
-I1202 11:51:05.804004 20732 submission_runner.py:242] Initializing dataset.
-I1202 11:51:05.804250 20732 submission_runner.py:251] Initializing model.
-I1202 11:51:06.027923 20732 submission_runner.py:294] Initializing optimizer.
-I1202 11:51:06.028486 20732 submission_runner.py:299] Initializing metrics bundle.
-I1202 11:51:06.028722 20732 submission_runner.py:321] Initializing checkpoint and logger.
-I1202 11:51:06.029422 20732 submission_runner.py:344] Saving meta data to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\meta_data_0.json.
-I1202 11:51:06.258349 20732 logger_utils.py:202] Unable to record cpu information. Continuing without it.
-I1202 11:51:06.332338 20732 submission_runner.py:348] Saving flags to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\flags_0.json.
-I1202 11:51:06.339493 20732 submission_runner.py:359] Starting training loop.
-I1202 11:51:06.341341 20732 dataset_info.py:711] Load dataset info from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:51:06.346343 20732 reader.py:262] Creating a tf.data.Dataset reading 1 files located in folders: C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1.
-I1202 11:51:06.391405 20732 logging_logger.py:49] Constructing tf.data.Dataset mnist for split train[:50000], from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:51:07.111232 20732 spec.py:333] Evaluating on the training split.
-I1202 11:51:07.143878 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:51:07.173619 20732 spec.py:363] Evaluating on the test split.
-I1202 11:51:07.213071 20732 submission_runner.py:516] Time since start: 0.87s, 	Step: 1, 	{'train/accuracy': 0.0848, 'train/loss': 2.680967578125, 'validation/accuracy': 0.0819, 'validation/loss': 2.6895017578125, 'validation/num_examples': 10000, 'test/accuracy': 0.0846, 'test/loss': 2.70106171875, 'test/num_examples': 10000, 'score': 0.5116641521453857, 'total_duration': 0.873065710067749, 'accumulated_submission_time': 0.5116641521453857, 'accumulated_eval_time': 0.10134387016296387, 'accumulated_logging_time': 0}
-I1202 11:51:07.235566 24464 logging_writer.py:48] [1] accumulated_eval_time=0.101344, accumulated_logging_time=0, accumulated_submission_time=0.511664, global_step=1, preemption_count=0, score=0.511664, test/accuracy=0.0846, test/loss=2.70106, test/num_examples=10000, total_duration=0.873066, train/accuracy=0.0848, train/loss=2.68097, validation/accuracy=0.0819, validation/loss=2.6895, validation/num_examples=10000
-I1202 11:51:07.293444 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\checkpoint_1.
-I1202 11:51:17.471319 20732 spec.py:333] Evaluating on the training split.
-I1202 11:51:17.490525 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:51:17.508387 20732 spec.py:363] Evaluating on the test split.
-I1202 11:51:17.537634 20732 submission_runner.py:516] Time since start: 11.20s, 	Step: 639, 	{'train/accuracy': 0.938, 'train/loss': 0.237560107421875, 'validation/accuracy': 0.932, 'validation/loss': 0.261833544921875, 'validation/num_examples': 10000, 'test/accuracy': 0.9324, 'test/loss': 0.2450572509765625, 'test/num_examples': 10000, 'score': 10.159341096878052, 'total_duration': 11.197949647903442, 'accumulated_submission_time': 10.159341096878052, 'accumulated_eval_time': 0.16747236251831055, 'accumulated_logging_time': 0.07976961135864258}
-I1202 11:51:17.659525  3048 logging_writer.py:48] [639] accumulated_eval_time=0.167472, accumulated_logging_time=0.0797696, accumulated_submission_time=10.1593, global_step=639, preemption_count=0, score=10.1593, test/accuracy=0.9324, test/loss=0.245057, test/num_examples=10000, total_duration=11.1979, train/accuracy=0.938, train/loss=0.23756, validation/accuracy=0.932, validation/loss=0.261834, validation/num_examples=10000
-I1202 11:51:17.699829 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\checkpoint_639.
-I1202 11:51:27.807446 20732 spec.py:333] Evaluating on the training split.
-I1202 11:51:27.826472 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:51:27.845780 20732 spec.py:363] Evaluating on the test split.
-I1202 11:51:27.867108 20732 submission_runner.py:516] Time since start: 21.53s, 	Step: 1299, 	{'train/accuracy': 0.9567, 'train/loss': 0.1469468017578125, 'validation/accuracy': 0.9466, 'validation/loss': 0.1897408203125, 'validation/num_examples': 10000, 'test/accuracy': 0.9465, 'test/loss': 0.17702137451171876, 'test/num_examples': 10000, 'score': 19.72746181488037, 'total_duration': 21.527427673339844, 'accumulated_submission_time': 19.72746181488037, 'accumulated_eval_time': 0.22695708274841309, 'accumulated_logging_time': 0.2421579360961914}
-I1202 11:51:28.031635 13580 logging_writer.py:48] [1299] accumulated_eval_time=0.226957, accumulated_logging_time=0.242158, accumulated_submission_time=19.7275, global_step=1299, preemption_count=0, score=19.7275, test/accuracy=0.9465, test/loss=0.177021, test/num_examples=10000, total_duration=21.5274, train/accuracy=0.9567, train/loss=0.146947, validation/accuracy=0.9466, validation/loss=0.189741, validation/num_examples=10000
-I1202 11:51:28.058192 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\checkpoint_1299.
-I1202 11:51:38.141802 20732 spec.py:333] Evaluating on the training split.
-I1202 11:51:38.161536 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:51:38.182746 20732 spec.py:363] Evaluating on the test split.
-I1202 11:51:38.200365 20732 submission_runner.py:516] Time since start: 31.86s, 	Step: 1963, 	{'train/accuracy': 0.9674, 'train/loss': 0.11484072265625, 'validation/accuracy': 0.9511, 'validation/loss': 0.1658770263671875, 'validation/num_examples': 10000, 'test/accuracy': 0.9543, 'test/loss': 0.148668359375, 'test/num_examples': 10000, 'score': 29.26859450340271, 'total_duration': 31.86071538925171, 'accumulated_submission_time': 29.26859450340271, 'accumulated_eval_time': 0.285383939743042, 'accumulated_logging_time': 0.43187594413757324}
-I1202 11:51:38.329987  9852 logging_writer.py:48] [1963] accumulated_eval_time=0.285384, accumulated_logging_time=0.431876, accumulated_submission_time=29.2686, global_step=1963, preemption_count=0, score=29.2686, test/accuracy=0.9543, test/loss=0.148668, test/num_examples=10000, total_duration=31.8607, train/accuracy=0.9674, train/loss=0.114841, validation/accuracy=0.9511, validation/loss=0.165877, validation/num_examples=10000
-I1202 11:51:38.363216 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\checkpoint_1963.
-I1202 11:51:48.473913 20732 spec.py:333] Evaluating on the training split.
-I1202 11:51:48.493829 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:51:48.512168 20732 spec.py:363] Evaluating on the test split.
-I1202 11:51:48.538950 20732 submission_runner.py:516] Time since start: 42.20s, 	Step: 2613, 	{'train/accuracy': 0.9744, 'train/loss': 0.09364259033203125, 'validation/accuracy': 0.9574, 'validation/loss': 0.14724063720703126, 'validation/num_examples': 10000, 'test/accuracy': 0.9575, 'test/loss': 0.13372083740234375, 'test/num_examples': 10000, 'score': 38.830074310302734, 'total_duration': 42.199397802352905, 'accumulated_submission_time': 38.830074310302734, 'accumulated_eval_time': 0.3503701686859131, 'accumulated_logging_time': 0.5948784351348877}
-I1202 11:51:48.686513 11580 logging_writer.py:48] [2613] accumulated_eval_time=0.35037, accumulated_logging_time=0.594878, accumulated_submission_time=38.8301, global_step=2613, preemption_count=0, score=38.8301, test/accuracy=0.9575, test/loss=0.133721, test/num_examples=10000, total_duration=42.1994, train/accuracy=0.9744, train/loss=0.0936426, validation/accuracy=0.9574, validation/loss=0.147241, validation/num_examples=10000
-I1202 11:51:48.711543 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\checkpoint_2613.
-I1202 11:51:58.822651 20732 spec.py:333] Evaluating on the training split.
-I1202 11:51:58.842417 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:51:58.860047 20732 spec.py:363] Evaluating on the test split.
-I1202 11:51:58.883738 20732 submission_runner.py:516] Time since start: 52.54s, 	Step: 3266, 	{'train/accuracy': 0.9794, 'train/loss': 0.07422442016601563, 'validation/accuracy': 0.9582, 'validation/loss': 0.141684423828125, 'validation/num_examples': 10000, 'test/accuracy': 0.961, 'test/loss': 0.128233837890625, 'test/num_examples': 10000, 'score': 48.374749422073364, 'total_duration': 52.544052600860596, 'accumulated_submission_time': 48.374749422073364, 'accumulated_eval_time': 0.41127490997314453, 'accumulated_logging_time': 0.7674577236175537}
-I1202 11:51:58.970491 17852 logging_writer.py:48] [3266] accumulated_eval_time=0.411275, accumulated_logging_time=0.767458, accumulated_submission_time=48.3747, global_step=3266, preemption_count=0, score=48.3747, test/accuracy=0.961, test/loss=0.128234, test/num_examples=10000, total_duration=52.5441, train/accuracy=0.9794, train/loss=0.0742244, validation/accuracy=0.9582, validation/loss=0.141684, validation/num_examples=10000
-I1202 11:51:59.029788 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\checkpoint_3266.
-I1202 11:52:09.150830 20732 spec.py:333] Evaluating on the training split.
-I1202 11:52:09.170096 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:52:09.188134 20732 spec.py:363] Evaluating on the test split.
-I1202 11:52:09.213025 20732 submission_runner.py:516] Time since start: 62.87s, 	Step: 3916, 	{'train/accuracy': 0.9843, 'train/loss': 0.05766905517578125, 'validation/accuracy': 0.9611, 'validation/loss': 0.13265927734375, 'validation/num_examples': 10000, 'test/accuracy': 0.9637, 'test/loss': 0.12284996337890625, 'test/num_examples': 10000, 'score': 57.93242406845093, 'total_duration': 62.87305164337158, 'accumulated_submission_time': 57.93242406845093, 'accumulated_eval_time': 0.47299790382385254, 'accumulated_logging_time': 0.9132466316223145}
-I1202 11:52:09.334108  6908 logging_writer.py:48] [3916] accumulated_eval_time=0.472998, accumulated_logging_time=0.913247, accumulated_submission_time=57.9324, global_step=3916, preemption_count=0, score=57.9324, test/accuracy=0.9637, test/loss=0.12285, test/num_examples=10000, total_duration=62.8731, train/accuracy=0.9843, train/loss=0.0576691, validation/accuracy=0.9611, validation/loss=0.132659, validation/num_examples=10000
-I1202 11:52:09.369989 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\checkpoint_3916.
-I1202 11:52:19.250036  4464 logging_writer.py:48] [4574] global_step=4574, preemption_count=0, score=67.5039
-I1202 11:52:19.263436 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_2\checkpoint_4574.
-I1202 11:52:19.347262 20732 submission_runner.py:721] Tuning trial 2/3
-I1202 11:52:19.347520 20732 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0006880126064024716, matrix_lr=0.004918424919352907, one_minus_beta1=0.06057653936573821, beta2=0.99, weight_decay=0.031438935364615735, warmup_factor=0.05, ns_steps=5, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
-I1202 11:52:19.347827 20732 submission_runner.py:723] Metrics: {'eval_results': [(1, {'train/accuracy': 0.0848, 'train/loss': 2.680967578125, 'validation/accuracy': 0.0819, 'validation/loss': 2.6895017578125, 'validation/num_examples': 10000, 'test/accuracy': 0.0846, 'test/loss': 2.70106171875, 'test/num_examples': 10000, 'score': 0.5116641521453857, 'total_duration': 0.873065710067749, 'accumulated_submission_time': 0.5116641521453857, 'accumulated_eval_time': 0.10134387016296387, 'accumulated_logging_time': 0, 'global_step': 1, 'preemption_count': 0}), (639, {'train/accuracy': 0.938, 'train/loss': 0.237560107421875, 'validation/accuracy': 0.932, 'validation/loss': 0.261833544921875, 'validation/num_examples': 10000, 'test/accuracy': 0.9324, 'test/loss': 0.2450572509765625, 'test/num_examples': 10000, 'score': 10.159341096878052, 'total_duration': 11.197949647903442, 'accumulated_submission_time': 10.159341096878052, 'accumulated_eval_time': 0.16747236251831055, 'accumulated_logging_time': 0.07976961135864258, 'global_step': 639, 'preemption_count': 0}), (1299, {'train/accuracy': 0.9567, 'train/loss': 0.1469468017578125, 'validation/accuracy': 0.9466, 'validation/loss': 0.1897408203125, 'validation/num_examples': 10000, 'test/accuracy': 0.9465, 'test/loss': 0.17702137451171876, 'test/num_examples': 10000, 'score': 19.72746181488037, 'total_duration': 21.527427673339844, 'accumulated_submission_time': 19.72746181488037, 'accumulated_eval_time': 0.22695708274841309, 'accumulated_logging_time': 0.2421579360961914, 'global_step': 1299, 'preemption_count': 0}), (1963, {'train/accuracy': 0.9674, 'train/loss': 0.11484072265625, 'validation/accuracy': 0.9511, 'validation/loss': 0.1658770263671875, 'validation/num_examples': 10000, 'test/accuracy': 0.9543, 'test/loss': 0.148668359375, 'test/num_examples': 10000, 'score': 29.26859450340271, 'total_duration': 31.86071538925171, 'accumulated_submission_time': 29.26859450340271, 'accumulated_eval_time': 0.285383939743042, 'accumulated_logging_time': 0.43187594413757324, 'global_step': 1963, 'preemption_count': 0}), (2613, {'train/accuracy': 0.9744, 'train/loss': 0.09364259033203125, 'validation/accuracy': 0.9574, 'validation/loss': 0.14724063720703126, 'validation/num_examples': 10000, 'test/accuracy': 0.9575, 'test/loss': 0.13372083740234375, 'test/num_examples': 10000, 'score': 38.830074310302734, 'total_duration': 42.199397802352905, 'accumulated_submission_time': 38.830074310302734, 'accumulated_eval_time': 0.3503701686859131, 'accumulated_logging_time': 0.5948784351348877, 'global_step': 2613, 'preemption_count': 0}), (3266, {'train/accuracy': 0.9794, 'train/loss': 0.07422442016601563, 'validation/accuracy': 0.9582, 'validation/loss': 0.141684423828125, 'validation/num_examples': 10000, 'test/accuracy': 0.961, 'test/loss': 0.128233837890625, 'test/num_examples': 10000, 'score': 48.374749422073364, 'total_duration': 52.544052600860596, 'accumulated_submission_time': 48.374749422073364, 'accumulated_eval_time': 0.41127490997314453, 'accumulated_logging_time': 0.7674577236175537, 'global_step': 3266, 'preemption_count': 0}), (3916, {'train/accuracy': 0.9843, 'train/loss': 0.05766905517578125, 'validation/accuracy': 0.9611, 'validation/loss': 0.13265927734375, 'validation/num_examples': 10000, 'test/accuracy': 0.9637, 'test/loss': 0.12284996337890625, 'test/num_examples': 10000, 'score': 57.93242406845093, 'total_duration': 62.87305164337158, 'accumulated_submission_time': 57.93242406845093, 'accumulated_eval_time': 0.47299790382385254, 'accumulated_logging_time': 0.9132466316223145, 'global_step': 3916, 'preemption_count': 0})], 'global_step': 4574}
-I1202 11:52:19.347939 20732 submission_runner.py:724] Timing: 67.50386381149292
-I1202 11:52:19.348009 20732 submission_runner.py:726] Total number of evals: 7
-I1202 11:52:19.348072 20732 submission_runner.py:727] ====================
-I1202 11:52:19.348149 20732 submission_runner.py:669] Using RNG seed 3202315931
-I1202 11:52:19.349098 20732 submission_runner.py:678] --- Tuning run 3/3 ---
-I1202 11:52:19.349277 20732 submission_runner.py:683] Creating tuning directory at ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3.
-I1202 11:52:19.350251 20732 logger_utils.py:102] Saving hparams to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\hparams.json.
-I1202 11:52:19.615001 20732 submission_runner.py:242] Initializing dataset.
-I1202 11:52:19.615209 20732 submission_runner.py:251] Initializing model.
-I1202 11:52:19.616069 20732 submission_runner.py:294] Initializing optimizer.
-I1202 11:52:19.616547 20732 submission_runner.py:299] Initializing metrics bundle.
-I1202 11:52:19.616753 20732 submission_runner.py:321] Initializing checkpoint and logger.
-I1202 11:52:19.617659 20732 submission_runner.py:344] Saving meta data to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\meta_data_0.json.
-I1202 11:52:19.839322 20732 logger_utils.py:202] Unable to record cpu information. Continuing without it.
-I1202 11:52:19.913266 20732 submission_runner.py:348] Saving flags to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\flags_0.json.
-I1202 11:52:19.920265 20732 submission_runner.py:359] Starting training loop.
-I1202 11:52:19.923274 20732 dataset_info.py:711] Load dataset info from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:52:19.928953 20732 reader.py:262] Creating a tf.data.Dataset reading 1 files located in folders: C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1.
-I1202 11:52:19.971781 20732 logging_logger.py:49] Constructing tf.data.Dataset mnist for split train[:50000], from C:\Users\Suhail\Desktop\furqan\TITAN\data\mnist\3.0.1
-I1202 11:52:20.722513 20732 spec.py:333] Evaluating on the training split.
-I1202 11:52:20.754242 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:52:20.784948 20732 spec.py:363] Evaluating on the test split.
-I1202 11:52:20.823870 20732 submission_runner.py:516] Time since start: 0.90s, 	Step: 1, 	{'train/accuracy': 0.1353, 'train/loss': 2.412487109375, 'validation/accuracy': 0.1389, 'validation/loss': 2.4143923828125, 'validation/num_examples': 10000, 'test/accuracy': 0.1386, 'test/loss': 2.4123177734375, 'test/num_examples': 10000, 'score': 0.5476260185241699, 'total_duration': 0.9035184383392334, 'accumulated_submission_time': 0.5476260185241699, 'accumulated_eval_time': 0.10126471519470215, 'accumulated_logging_time': 0}
-I1202 11:52:20.846000 20048 logging_writer.py:48] [1] accumulated_eval_time=0.101265, accumulated_logging_time=0, accumulated_submission_time=0.547626, global_step=1, preemption_count=0, score=0.547626, test/accuracy=0.1386, test/loss=2.41232, test/num_examples=10000, total_duration=0.903518, train/accuracy=0.1353, train/loss=2.41249, validation/accuracy=0.1389, validation/loss=2.41439, validation/num_examples=10000
-I1202 11:52:20.908511 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\checkpoint_1.
-I1202 11:52:31.091630 20732 spec.py:333] Evaluating on the training split.
-I1202 11:52:31.112464 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:52:31.130354 20732 spec.py:363] Evaluating on the test split.
-I1202 11:52:31.151570 20732 submission_runner.py:516] Time since start: 11.23s, 	Step: 690, 	{'train/accuracy': 0.9241, 'train/loss': 0.255622509765625, 'validation/accuracy': 0.9208, 'validation/loss': 0.2741435791015625, 'validation/num_examples': 10000, 'test/accuracy': 0.9217, 'test/loss': 0.2609253173828125, 'test/num_examples': 10000, 'score': 10.168834209442139, 'total_duration': 11.231173992156982, 'accumulated_submission_time': 10.168834209442139, 'accumulated_eval_time': 0.16107845306396484, 'accumulated_logging_time': 0.08419013023376465}
-I1202 11:52:31.284926 10400 logging_writer.py:48] [690] accumulated_eval_time=0.161078, accumulated_logging_time=0.0841901, accumulated_submission_time=10.1688, global_step=690, preemption_count=0, score=10.1688, test/accuracy=0.9217, test/loss=0.260925, test/num_examples=10000, total_duration=11.2312, train/accuracy=0.9241, train/loss=0.255623, validation/accuracy=0.9208, validation/loss=0.274144, validation/num_examples=10000
-I1202 11:52:31.314085 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\checkpoint_690.
-I1202 11:52:41.451240 20732 spec.py:333] Evaluating on the training split.
-I1202 11:52:41.476591 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:52:41.499669 20732 spec.py:363] Evaluating on the test split.
-I1202 11:52:41.522407 20732 submission_runner.py:516] Time since start: 21.60s, 	Step: 1415, 	{'train/accuracy': 0.9237, 'train/loss': 0.2549754638671875, 'validation/accuracy': 0.9171, 'validation/loss': 0.2742086669921875, 'validation/num_examples': 10000, 'test/accuracy': 0.9232, 'test/loss': 0.25780087890625, 'test/num_examples': 10000, 'score': 19.73409605026245, 'total_duration': 21.60210084915161, 'accumulated_submission_time': 19.73409605026245, 'accumulated_eval_time': 0.23219704627990723, 'accumulated_logging_time': 0.24662542343139648}
-I1202 11:52:41.620462  3432 logging_writer.py:48] [1415] accumulated_eval_time=0.232197, accumulated_logging_time=0.246625, accumulated_submission_time=19.7341, global_step=1415, preemption_count=0, score=19.7341, test/accuracy=0.9232, test/loss=0.257801, test/num_examples=10000, total_duration=21.6021, train/accuracy=0.9237, train/loss=0.254975, validation/accuracy=0.9171, validation/loss=0.274209, validation/num_examples=10000
-I1202 11:52:41.667172 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\checkpoint_1415.
-I1202 11:52:51.872765 20732 spec.py:333] Evaluating on the training split.
-I1202 11:52:51.896011 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:52:51.924959 20732 spec.py:363] Evaluating on the test split.
-I1202 11:52:51.959591 20732 submission_runner.py:516] Time since start: 32.04s, 	Step: 2143, 	{'train/accuracy': 0.9302, 'train/loss': 0.221113232421875, 'validation/accuracy': 0.9271, 'validation/loss': 0.2439515625, 'validation/num_examples': 10000, 'test/accuracy': 0.9262, 'test/loss': 0.23804111328125, 'test/num_examples': 10000, 'score': 29.321735620498657, 'total_duration': 32.03928875923157, 'accumulated_submission_time': 29.321735620498657, 'accumulated_eval_time': 0.3189823627471924, 'accumulated_logging_time': 0.39138150215148926}
-I1202 11:52:52.050683 23768 logging_writer.py:48] [2143] accumulated_eval_time=0.318982, accumulated_logging_time=0.391382, accumulated_submission_time=29.3217, global_step=2143, preemption_count=0, score=29.3217, test/accuracy=0.9262, test/loss=0.238041, test/num_examples=10000, total_duration=32.0393, train/accuracy=0.9302, train/loss=0.221113, validation/accuracy=0.9271, validation/loss=0.243952, validation/num_examples=10000
-I1202 11:52:52.084056 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\checkpoint_2143.
-I1202 11:53:02.252129 20732 spec.py:333] Evaluating on the training split.
-I1202 11:53:02.273771 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:53:02.299811 20732 spec.py:363] Evaluating on the test split.
-I1202 11:53:02.338523 20732 submission_runner.py:516] Time since start: 42.42s, 	Step: 2882, 	{'train/accuracy': 0.9386, 'train/loss': 0.198790966796875, 'validation/accuracy': 0.9332, 'validation/loss': 0.2359900390625, 'validation/num_examples': 10000, 'test/accuracy': 0.9319, 'test/loss': 0.228967919921875, 'test/num_examples': 10000, 'score': 38.9291410446167, 'total_duration': 42.418073654174805, 'accumulated_submission_time': 38.9291410446167, 'accumulated_eval_time': 0.40518999099731445, 'accumulated_logging_time': 0.5156376361846924}
-I1202 11:53:02.453648  9496 logging_writer.py:48] [2882] accumulated_eval_time=0.40519, accumulated_logging_time=0.515638, accumulated_submission_time=38.9291, global_step=2882, preemption_count=0, score=38.9291, test/accuracy=0.9319, test/loss=0.228968, test/num_examples=10000, total_duration=42.4181, train/accuracy=0.9386, train/loss=0.198791, validation/accuracy=0.9332, validation/loss=0.23599, validation/num_examples=10000
-I1202 11:53:02.498579 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\checkpoint_2882.
-I1202 11:53:12.630666 20732 spec.py:333] Evaluating on the training split.
-I1202 11:53:12.652718 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:53:12.675543 20732 spec.py:363] Evaluating on the test split.
-I1202 11:53:12.718093 20732 submission_runner.py:516] Time since start: 52.80s, 	Step: 3651, 	{'train/accuracy': 0.9377, 'train/loss': 0.202588623046875, 'validation/accuracy': 0.9344, 'validation/loss': 0.224568359375, 'validation/num_examples': 10000, 'test/accuracy': 0.9361, 'test/loss': 0.209965869140625, 'test/num_examples': 10000, 'score': 48.47399830818176, 'total_duration': 52.79769325256348, 'accumulated_submission_time': 48.47399830818176, 'accumulated_eval_time': 0.4924745559692383, 'accumulated_logging_time': 0.6751539707183838}
-I1202 11:53:12.867388 26088 logging_writer.py:48] [3651] accumulated_eval_time=0.492475, accumulated_logging_time=0.675154, accumulated_submission_time=48.474, global_step=3651, preemption_count=0, score=48.474, test/accuracy=0.9361, test/loss=0.209966, test/num_examples=10000, total_duration=52.7977, train/accuracy=0.9377, train/loss=0.202589, validation/accuracy=0.9344, validation/loss=0.224568, validation/num_examples=10000
-I1202 11:53:12.899597 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\checkpoint_3651.
-I1202 11:53:23.009721 20732 spec.py:333] Evaluating on the training split.
-I1202 11:53:23.033638 20732 spec.py:346] Evaluating on the validation split.
-I1202 11:53:23.058215 20732 spec.py:363] Evaluating on the test split.
-I1202 11:53:23.109372 20732 submission_runner.py:516] Time since start: 63.19s, 	Step: 4427, 	{'train/accuracy': 0.9491, 'train/loss': 0.1652789794921875, 'validation/accuracy': 0.9371, 'validation/loss': 0.214911669921875, 'validation/num_examples': 10000, 'test/accuracy': 0.9388, 'test/loss': 0.201307958984375, 'test/num_examples': 10000, 'score': 58.00170874595642, 'total_duration': 63.18873906135559, 'accumulated_submission_time': 58.00170874595642, 'accumulated_eval_time': 0.5917491912841797, 'accumulated_logging_time': 0.8558881282806396}
-I1202 11:53:23.249050 29700 logging_writer.py:48] [4427] accumulated_eval_time=0.591749, accumulated_logging_time=0.855888, accumulated_submission_time=58.0017, global_step=4427, preemption_count=0, score=58.0017, test/accuracy=0.9388, test/loss=0.201308, test/num_examples=10000, total_duration=63.1887, train/accuracy=0.9491, train/loss=0.165279, validation/accuracy=0.9371, validation/loss=0.214912, validation/num_examples=10000
-I1202 11:53:23.273516 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\checkpoint_4427.
-I1202 11:53:33.147223 24840 logging_writer.py:48] [5187] global_step=5187, preemption_count=0, score=67.5526
-I1202 11:53:33.163206 20732 checkpoint_utils.py:308] Saved checkpoint to ..\scratch_algoperf_exp\titan_mnist_dev_v2\mnist_pytorch\trial_3\checkpoint_5187.
-I1202 11:53:33.228965 20732 submission_runner.py:721] Tuning trial 3/3
-I1202 11:53:33.229171 20732 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0028167678820164997, matrix_lr=0.011660646504125575, one_minus_beta1=0.013773492365887447, beta2=0.99, weight_decay=0.04430089712621466, warmup_factor=0.1, ns_steps=3, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
-I1202 11:53:33.229399 20732 submission_runner.py:723] Metrics: {'eval_results': [(1, {'train/accuracy': 0.1353, 'train/loss': 2.412487109375, 'validation/accuracy': 0.1389, 'validation/loss': 2.4143923828125, 'validation/num_examples': 10000, 'test/accuracy': 0.1386, 'test/loss': 2.4123177734375, 'test/num_examples': 10000, 'score': 0.5476260185241699, 'total_duration': 0.9035184383392334, 'accumulated_submission_time': 0.5476260185241699, 'accumulated_eval_time': 0.10126471519470215, 'accumulated_logging_time': 0, 'global_step': 1, 'preemption_count': 0}), (690, {'train/accuracy': 0.9241, 'train/loss': 0.255622509765625, 'validation/accuracy': 0.9208, 'validation/loss': 0.2741435791015625, 'validation/num_examples': 10000, 'test/accuracy': 0.9217, 'test/loss': 0.2609253173828125, 'test/num_examples': 10000, 'score': 10.168834209442139, 'total_duration': 11.231173992156982, 'accumulated_submission_time': 10.168834209442139, 'accumulated_eval_time': 0.16107845306396484, 'accumulated_logging_time': 0.08419013023376465, 'global_step': 690, 'preemption_count': 0}), (1415, {'train/accuracy': 0.9237, 'train/loss': 0.2549754638671875, 'validation/accuracy': 0.9171, 'validation/loss': 0.2742086669921875, 'validation/num_examples': 10000, 'test/accuracy': 0.9232, 'test/loss': 0.25780087890625, 'test/num_examples': 10000, 'score': 19.73409605026245, 'total_duration': 21.60210084915161, 'accumulated_submission_time': 19.73409605026245, 'accumulated_eval_time': 0.23219704627990723, 'accumulated_logging_time': 0.24662542343139648, 'global_step': 1415, 'preemption_count': 0}), (2143, {'train/accuracy': 0.9302, 'train/loss': 0.221113232421875, 'validation/accuracy': 0.9271, 'validation/loss': 0.2439515625, 'validation/num_examples': 10000, 'test/accuracy': 0.9262, 'test/loss': 0.23804111328125, 'test/num_examples': 10000, 'score': 29.321735620498657, 'total_duration': 32.03928875923157, 'accumulated_submission_time': 29.321735620498657, 'accumulated_eval_time': 0.3189823627471924, 'accumulated_logging_time': 0.39138150215148926, 'global_step': 2143, 'preemption_count': 0}), (2882, {'train/accuracy': 0.9386, 'train/loss': 0.198790966796875, 'validation/accuracy': 0.9332, 'validation/loss': 0.2359900390625, 'validation/num_examples': 10000, 'test/accuracy': 0.9319, 'test/loss': 0.228967919921875, 'test/num_examples': 10000, 'score': 38.9291410446167, 'total_duration': 42.418073654174805, 'accumulated_submission_time': 38.9291410446167, 'accumulated_eval_time': 0.40518999099731445, 'accumulated_logging_time': 0.5156376361846924, 'global_step': 2882, 'preemption_count': 0}), (3651, {'train/accuracy': 0.9377, 'train/loss': 0.202588623046875, 'validation/accuracy': 0.9344, 'validation/loss': 0.224568359375, 'validation/num_examples': 10000, 'test/accuracy': 0.9361, 'test/loss': 0.209965869140625, 'test/num_examples': 10000, 'score': 48.47399830818176, 'total_duration': 52.79769325256348, 'accumulated_submission_time': 48.47399830818176, 'accumulated_eval_time': 0.4924745559692383, 'accumulated_logging_time': 0.6751539707183838, 'global_step': 3651, 'preemption_count': 0}), (4427, {'train/accuracy': 0.9491, 'train/loss': 0.1652789794921875, 'validation/accuracy': 0.9371, 'validation/loss': 0.214911669921875, 'validation/num_examples': 10000, 'test/accuracy': 0.9388, 'test/loss': 0.201307958984375, 'test/num_examples': 10000, 'score': 58.00170874595642, 'total_duration': 63.18873906135559, 'accumulated_submission_time': 58.00170874595642, 'accumulated_eval_time': 0.5917491912841797, 'accumulated_logging_time': 0.8558881282806396, 'global_step': 4427, 'preemption_count': 0})], 'global_step': 5187}
-I1202 11:53:33.229479 20732 submission_runner.py:724] Timing: 67.55263757705688
-I1202 11:53:33.229528 20732 submission_runner.py:726] Total number of evals: 7
-I1202 11:53:33.229570 20732 submission_runner.py:727] ====================
-I1202 11:53:33.229650 20732 submission_runner.py:857] Final mnist score: 0
 
-=== 3. Upstream Reference Baseline: algorithms/development_algorithms/mnist/mnist_pytorch/submission.py (3 trials, same host) ===
-I1202 11:45:57.413344 11256 submission_runner.py:721] Tuning trial 1/3
-I1202 11:45:57.413647 11256 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0003264380984723828, one_minus_beta_1=0.9218860746682127, epsilon=1e-05)
-I1202 11:45:57.414057 11256 submission_runner.py:723] Metrics: {'eval_results': [(1, {'train/accuracy': 0.1303, 'train/loss': 2.2990447265625, 'validation/accuracy': 0.136, 'validation/loss': 2.29955625, 'validation/num_examples': 10000, 'test/accuracy': 0.1317, 'test/loss': 2.3025689453125, 'test/num_examples': 10000, 'score': 1.8329555988311768, 'total_duration': 6.830142021179199, 'accumulated_submission_time': 1.8329555988311768, 'accumulated_eval_time': 4.653037786483765, 'accumulated_logging_time': 0, 'global_step': 1, 'preemption_count': 0}), (528, {'train/accuracy': 0.9275, 'train/loss': 0.281184912109375, 'validation/accuracy': 0.9211, 'validation/loss': 0.29939404296875, 'validation/num_examples': 10000, 'test/accuracy': 0.9246, 'test/loss': 0.2911576171875, 'test/num_examples': 10000, 'score': 10.308404684066772, 'total_duration': 17.3264377117157, 'accumulated_submission_time': 10.308404684066772, 'accumulated_eval_time': 4.781726837158203, 'accumulated_logging_time': 1.18284273147583, 'global_step': 528, 'preemption_count': 0}), (1172, {'train/accuracy': 0.9473, 'train/loss': 0.1915736083984375, 'validation/accuracy': 0.9392, 'validation/loss': 0.2198147705078125, 'validation/num_examples': 10000, 'test/accuracy': 0.9386, 'test/loss': 0.21064091796875, 'test/num_examples': 10000, 'score': 19.772003889083862, 'total_duration': 27.746046781539917, 'accumulated_submission_time': 19.772003889083862, 'accumulated_eval_time': 4.881458282470703, 'accumulated_logging_time': 1.3635239601135254, 'global_step': 1172, 'preemption_count': 0}), (1893, {'train/accuracy': 0.9603, 'train/loss': 0.1466890869140625, 'validation/accuracy': 0.9493, 'validation/loss': 0.18354222412109375, 'validation/num_examples': 10000, 'test/accuracy': 0.9483, 'test/loss': 0.17562568359375, 'test/num_examples': 10000, 'score': 29.30405306816101, 'total_duration': 38.16958427429199, 'accumulated_submission_time': 29.30405306816101, 'accumulated_eval_time': 4.984328508377075, 'accumulated_logging_time': 1.509403944015503, 'global_step': 1893, 'preemption_count': 0}), (2619, {'train/accuracy': 0.9643, 'train/loss': 0.12844400634765624, 'validation/accuracy': 0.9532, 'validation/loss': 0.16512420654296875, 'validation/num_examples': 10000, 'test/accuracy': 0.9543, 'test/loss': 0.155313720703125, 'test/num_examples': 10000, 'score': 38.84419918060303, 'total_duration': 48.62559723854065, 'accumulated_submission_time': 38.84419918060303, 'accumulated_eval_time': 5.086465835571289, 'accumulated_logging_time': 1.6406364440917969, 'global_step': 2619, 'preemption_count': 0}), (3334, {'train/accuracy': 0.972, 'train/loss': 0.1007274169921875, 'validation/accuracy': 0.9571, 'validation/loss': 0.1531004638671875, 'validation/num_examples': 10000, 'test/accuracy': 0.9578, 'test/loss': 0.1461822509765625, 'test/num_examples': 10000, 'score': 48.389967918395996, 'total_duration': 59.11617040634155, 'accumulated_submission_time': 48.389967918395996, 'accumulated_eval_time': 5.187912940979004, 'accumulated_logging_time': 1.7777302265167236, 'global_step': 3334, 'preemption_count': 0}), (4065, {'train/accuracy': 0.9762, 'train/loss': 0.0872102294921875, 'validation/accuracy': 0.9584, 'validation/loss': 0.14007325439453125, 'validation/num_examples': 10000, 'test/accuracy': 0.9598, 'test/loss': 0.1344452392578125, 'test/num_examples': 10000, 'score': 57.93058633804321, 'total_duration': 69.65254664421082, 'accumulated_submission_time': 57.93058633804321, 'accumulated_eval_time': 5.323424816131592, 'accumulated_logging_time': 1.9468610286712646, 'global_step': 4065, 'preemption_count': 0})], 'global_step': 4804}
-I1202 11:45:57.414270 11256 submission_runner.py:724] Timing: 67.39092779159546
-I1202 11:45:57.414432 11256 submission_runner.py:726] Total number of evals: 7
-I1202 11:45:57.414581 11256 submission_runner.py:727] ====================
-I1202 11:47:11.873953 11256 submission_runner.py:721] Tuning trial 2/3
-I1202 11:47:11.874202 11256 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.00018805814126031094, one_minus_beta_1=0.9261041856291229, epsilon=1e-08)
-I1202 11:47:11.874466 11256 submission_runner.py:723] Metrics: {'eval_results': [(1, {'train/accuracy': 0.0903, 'train/loss': 2.5292474609375, 'validation/accuracy': 0.0845, 'validation/loss': 2.5284095703125, 'validation/num_examples': 10000, 'test/accuracy': 0.0862, 'test/loss': 2.53445546875, 'test/num_examples': 10000, 'score': 0.5516374111175537, 'total_duration': 0.9540610313415527, 'accumulated_submission_time': 0.5516374111175537, 'accumulated_eval_time': 0.10631275177001953, 'accumulated_logging_time': 0, 'global_step': 1, 'preemption_count': 0}), (677, {'train/accuracy': 0.9172, 'train/loss': 0.344520849609375, 'validation/accuracy': 0.9099, 'validation/loss': 0.364493505859375, 'validation/num_examples': 10000, 'test/accuracy': 0.913, 'test/loss': 0.3517564453125, 'test/num_examples': 10000, 'score': 10.141048192977905, 'total_duration': 11.372100591659546, 'accumulated_submission_time': 10.141048192977905, 'accumulated_eval_time': 0.20595550537109375, 'accumulated_logging_time': 0.08192300796508789, 'global_step': 677, 'preemption_count': 0}), (1372, {'train/accuracy': 0.9303, 'train/loss': 0.2428413818359375, 'validation/accuracy': 0.927, 'validation/loss': 0.2670798828125, 'validation/num_examples': 10000, 'test/accuracy': 0.9287, 'test/loss': 0.254892138671875, 'test/num_examples': 10000, 'score': 19.682716369628906, 'total_duration': 21.77913546562195, 'accumulated_submission_time': 19.682716369628906, 'accumulated_eval_time': 0.3082709312438965, 'accumulated_logging_time': 0.22899222373962402, 'global_step': 1372, 'preemption_count': 0}), (2052, {'train/accuracy': 0.9472, 'train/loss': 0.19383023681640624, 'validation/accuracy': 0.9381, 'validation/loss': 0.224534619140625, 'validation/num_examples': 10000, 'test/accuracy': 0.9366, 'test/loss': 0.21651435546875, 'test/num_examples': 10000, 'score': 29.20406413078308, 'total_duration': 32.20283484458923, 'accumulated_submission_time': 29.20406413078308, 'accumulated_eval_time': 0.4090580940246582, 'accumulated_logging_time': 0.3860301971435547, 'global_step': 2052, 'preemption_count': 0}), (2785, {'train/accuracy': 0.9561, 'train/loss': 0.161068603515625, 'validation/accuracy': 0.9454, 'validation/loss': 0.20007921142578125, 'validation/num_examples': 10000, 'test/accuracy': 0.9426, 'test/loss': 0.19169307861328125, 'test/num_examples': 10000, 'score': 38.70849895477295, 'total_duration': 42.62209892272949, 'accumulated_submission_time': 38.70849895477295, 'accumulated_eval_time': 0.5189511775970459, 'accumulated_logging_time': 0.5590977668762207, 'global_step': 2785, 'preemption_count': 0}), (3528, {'train/accuracy': 0.9636, 'train/loss': 0.131514501953125, 'validation/accuracy': 0.9459, 'validation/loss': 0.18523013916015624, 'validation/num_examples': 10000, 'test/accuracy': 0.9472, 'test/loss': 0.17493876953125, 'test/num_examples': 10000, 'score': 48.29884743690491, 'total_duration': 53.04084372520447, 'accumulated_submission_time': 48.29884743690491, 'accumulated_eval_time': 0.6188442707061768, 'accumulated_logging_time': 0.7062733173370361, 'global_step': 3528, 'preemption_count': 0}), (4293, {'train/accuracy': 0.971, 'train/loss': 0.1062164306640625, 'validation/accuracy': 0.9494, 'validation/loss': 0.1745283447265625, 'validation/num_examples': 10000, 'test/accuracy': 0.9522, 'test/loss': 0.161213134765625, 'test/num_examples': 10000, 'score': 57.81120944023132, 'total_duration': 63.4731171131134, 'accumulated_submission_time': 57.81120944023132, 'accumulated_eval_time': 0.7302029132843018, 'accumulated_logging_time': 0.9053647518157959, 'global_step': 4293, 'preemption_count': 0})], 'global_step': 5066}
-I1202 11:47:11.874582 11256 submission_runner.py:724] Timing: 67.28696632385254
-I1202 11:47:11.874648 11256 submission_runner.py:726] Total number of evals: 7
-I1202 11:47:11.874726 11256 submission_runner.py:727] ====================
-I1202 11:48:26.061144 11256 submission_runner.py:721] Tuning trial 3/3
-I1202 11:48:26.061362 11256 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.004102837916179185, one_minus_beta_1=0.9980795034695658, epsilon=0.001)
-I1202 11:48:26.061707 11256 submission_runner.py:723] Metrics: {'eval_results': [(1, {'train/accuracy': 0.2747, 'train/loss': 2.1056490234375, 'validation/accuracy': 0.2681, 'validation/loss': 2.1074078125, 'validation/num_examples': 10000, 'test/accuracy': 0.2685, 'test/loss': 2.10721328125, 'test/num_examples': 10000, 'score': 0.5285294055938721, 'total_duration': 0.8872618675231934, 'accumulated_submission_time': 0.5285294055938721, 'accumulated_eval_time': 0.10019135475158691, 'accumulated_logging_time': 0, 'global_step': 1, 'preemption_count': 0}), (731, {'train/accuracy': 0.8872, 'train/loss': 0.359244921875, 'validation/accuracy': 0.8927, 'validation/loss': 0.35968349609375, 'validation/num_examples': 10000, 'test/accuracy': 0.8951, 'test/loss': 0.3474469970703125, 'test/num_examples': 10000, 'score': 10.130464315414429, 'total_duration': 11.277227878570557, 'accumulated_submission_time': 10.130464315414429, 'accumulated_eval_time': 0.21379947662353516, 'accumulated_logging_time': 0.08977198600769043, 'global_step': 731, 'preemption_count': 0}), (1487, {'train/accuracy': 0.9013, 'train/loss': 0.314124853515625, 'validation/accuracy': 0.8976, 'validation/loss': 0.328444287109375, 'validation/num_examples': 10000, 'test/accuracy': 0.8982, 'test/loss': 0.3176005126953125, 'test/num_examples': 10000, 'score': 19.70803427696228, 'total_duration': 21.655021905899048, 'accumulated_submission_time': 19.70803427696228, 'accumulated_eval_time': 0.30905866622924805, 'accumulated_logging_time': 0.23894190788269043, 'global_step': 1487, 'preemption_count': 0}), (2215, {'train/accuracy': 0.9158, 'train/loss': 0.2760072021484375, 'validation/accuracy': 0.9071, 'validation/loss': 0.307810986328125, 'validation/num_examples': 10000, 'test/accuracy': 0.9161, 'test/loss': 0.283431689453125, 'test/num_examples': 10000, 'score': 29.268487691879272, 'total_duration': 32.026965856552124, 'accumulated_submission_time': 29.268487691879272, 'accumulated_eval_time': 0.4024636745452881, 'accumulated_logging_time': 0.3924558162689209, 'global_step': 2215, 'preemption_count': 0}), (2938, {'train/accuracy': 0.9255, 'train/loss': 0.247022705078125, 'validation/accuracy': 0.9213, 'validation/loss': 0.26654306640625, 'validation/num_examples': 10000, 'test/accuracy': 0.9232, 'test/loss': 0.2543814697265625, 'test/num_examples': 10000, 'score': 38.81291437149048, 'total_duration': 42.415345191955566, 'accumulated_submission_time': 38.81291437149048, 'accumulated_eval_time': 0.499997615814209, 'accumulated_logging_time': 0.5523004531860352, 'global_step': 2938, 'preemption_count': 0}), (3680, {'train/accuracy': 0.9096, 'train/loss': 0.286469873046875, 'validation/accuracy': 0.9099, 'validation/loss': 0.302681787109375, 'validation/num_examples': 10000, 'test/accuracy': 0.9076, 'test/loss': 0.299363720703125, 'test/num_examples': 10000, 'score': 48.40526747703552, 'total_duration': 52.869258403778076, 'accumulated_submission_time': 48.40526747703552, 'accumulated_eval_time': 0.6128420829772949, 'accumulated_logging_time': 0.7112183570861816, 'global_step': 3680, 'preemption_count': 0}), (4434, {'train/accuracy': 0.9224, 'train/loss': 0.260268896484375, 'validation/accuracy': 0.9158, 'validation/loss': 0.28568095703125, 'validation/num_examples': 10000, 'test/accuracy': 0.9174, 'test/loss': 0.2660020751953125, 'test/num_examples': 10000, 'score': 57.93575739860535, 'total_duration': 63.455336809158325, 'accumulated_submission_time': 57.93575739860535, 'accumulated_eval_time': 0.7462050914764404, 'accumulated_logging_time': 0.9077553749084473, 'global_step': 4434, 'preemption_count': 0})], 'global_step': 5229}
-I1202 11:48:26.061837 11256 submission_runner.py:724] Timing: 67.4126193523407
-I1202 11:48:26.061914 11256 submission_runner.py:726] Total number of evals: 7
-I1202 11:48:26.061977 11256 submission_runner.py:727] ====================
-I1202 11:48:26.062082 11256 submission_runner.py:857] Final mnist score: 0
+==============================================================================
+3. Import smoke test
+==============================================================================
 
-=== 4. AlgoPerf Dev Workload: cifar (PyTorch, external tuning) & CifarWorkload TITAN step check ===
-I1202 11:56:17.345480 19896 logger_utils.py:84] Creating experiment directory at 
-..\scratch_algoperf_exp\titan_cifar_dev_v2\cifar_pytorch.
-I1202 11:56:17.422960 19896 submission_runner.py:669] Using RNG seed 270879878
-I1202 11:56:17.424335 19896 submission_runner.py:678] --- Tuning run 1/1 ---
-I1202 11:56:17.424525 19896 submission_runner.py:683] Creating tuning directory at 
-..\scratch_algoperf_exp\titan_cifar_dev_v2\cifar_pytorch\trial_1.
-I1202 11:56:17.425233 19896 logger_utils.py:102] Saving hparams to 
-..\scratch_algoperf_exp\titan_cifar_dev_v2\cifar_pytorch\trial_1\hparams.json.
-I1202 11:56:17.677711 19896 submission_runner.py:242] Initializing dataset.
+$ /usr/bin/python3 -c import algoperf, tensorflow, torch, jax, tensorflow_datasets;print('IMPORTS_OK', tensorflow.__version__, torch.__version__, jax.__version__, tensorflow_datasets.__version__)
+IMPORTS_OK 2.21.0 2.11.0+cpu 0.11.1 4.9.10
+$ /usr/bin/python3 -c import algoperf, tensorflow, torch, jax, tensorflow_datasets;print('IMPORTS_OK', tensorflow.__version__, torch.__version__, jax.__version__, tensorflow_datasets.__version__)
+IMPORTS_OK 2.21.0 2.11.0+cpu 0.11.1 4.9.10
+
+
+==============================================================================
+4. MNIST, pristine harness (5 trials, 60 s budget)
+==============================================================================
+
+mnist_unpatched (validation target 0.97):
+
+| trial | best validation | test | step | submission s | target |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0.9394 | 0.9420 | 1759 | 57.9198 | no |
+| 2 | 0.9480 | 0.9528 | 1735 | 57.3171 | no |
+| 3 | 0.9498 | 0.9488 | 1726 | 57.1435 | no |
+| 4 | 0.9211 | 0.9246 | 1776 | 57.5118 | no |
+| 5 | 0.9390 | 0.9421 | 1754 | 57.3022 | no |
+Hyperparameters sampled by mnist_unpatched:
+  trial 1: {"beta2": 0.98, "conv_mode": false, "dropout_rate": 0.1, "label_smoothing": 0.0, "learning_rate": 0.0003625302710601505, "matrix_lr": 0.005226460321306265, "ns_steps": 3, "one_minus_beta1": 0.024721790951345128, "warmup_factor": 0.1, "weight_decay": 0.023592281994913967}
+  trial 2: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.0006880126064024716, "matrix_lr": 0.004918424919352907, "ns_steps": 5, "one_minus_beta1": 0.06057653936573821, "warmup_factor": 0.05, "weight_decay": 0.031438935364615735}
+  trial 3: {"beta2": 0.98, "conv_mode": true, "dropout_rate": 0.1, "label_smoothing": 0.1, "learning_rate": 0.0004948747615659228, "matrix_lr": 0.008885863371044304, "ns_steps": 5, "one_minus_beta1": 0.060163525804631544, "warmup_factor": 0.05, "weight_decay": 0.00046619282772035703}
+  trial 4: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.0028167678820164997, "matrix_lr": 0.011660646504125575, "ns_steps": 3, "one_minus_beta1": 0.013773492365887447, "warmup_factor": 0.1, "weight_decay": 0.04430089712621466}
+  trial 5: {"beta2": 0.98, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.0001590711972858034, "matrix_lr": 0.007195454712905053, "ns_steps": 5, "one_minus_beta1": 0.17254204466932138, "warmup_factor": 0.1, "weight_decay": 0.00023107265117578728}
+I1211 11:06:25.387559 133593635996416 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:07:50.741115 133593635996416 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0003625302710601505, matrix_lr=0.005226460321306265, one_minus_beta1=0.024721790951345128, beta2=0.98, weight_decay=0.023592281994913967, warmup_factor=0.1, ns_steps=3, conv_mode=False, label_smoothing=0.0, dropout_rate=0.1)
+I1211 11:07:50.741489 133593635996416 submission_runner.py:724] Timing: 67.02845311164856
+I1211 11:07:50.741673 133593635996416 submission_runner.py:857] Final mnist score: 0
+I1211 11:08:01.362506 137199323177728 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:09:26.016262 137199323177728 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0006880126064024716, matrix_lr=0.004918424919352907, one_minus_beta1=0.06057653936573821, beta2=0.99, weight_decay=0.031438935364615735, warmup_factor=0.05, ns_steps=5, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:09:26.016638 137199323177728 submission_runner.py:724] Timing: 66.34036803245544
+I1211 11:09:26.016831 137199323177728 submission_runner.py:857] Final mnist score: 0
+I1211 11:09:36.557184 138955447587584 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:11:01.615633 138955447587584 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0004948747615659228, matrix_lr=0.008885863371044304, one_minus_beta1=0.060163525804631544, beta2=0.98, weight_decay=0.00046619282772035703, warmup_factor=0.05, ns_steps=5, conv_mode=True, label_smoothing=0.1, dropout_rate=0.1)
+I1211 11:11:01.615969 138955447587584 submission_runner.py:724] Timing: 66.30024552345276
+I1211 11:11:01.616229 138955447587584 submission_runner.py:857] Final mnist score: 0
+I1211 11:11:12.140698 133764134265600 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:12:36.835809 133764134265600 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0028167678820164997, matrix_lr=0.011660646504125575, one_minus_beta1=0.013773492365887447, beta2=0.99, weight_decay=0.04430089712621466, warmup_factor=0.1, ns_steps=3, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:12:36.836294 133764134265600 submission_runner.py:724] Timing: 66.29820585250854
+I1211 11:12:36.836481 133764134265600 submission_runner.py:857] Final mnist score: 0
+I1211 11:12:47.369256 132108458291968 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:14:12.097561 132108458291968 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0001590711972858034, matrix_lr=0.007195454712905053, one_minus_beta1=0.17254204466932138, beta2=0.98, weight_decay=0.00023107265117578728, warmup_factor=0.1, ns_steps=5, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:14:12.097944 132108458291968 submission_runner.py:724] Timing: 66.29920768737793
+I1211 11:14:12.098201 132108458291968 submission_runner.py:857] Final mnist score: 0
+
+
+==============================================================================
+5. MNIST, input-scaling fix applied (5 trials, 60 s budget)
+==============================================================================
+
+mnist_patched (validation target 0.97):
+
+| trial | best validation | test | step | submission s | target |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0.9681 | 0.9680 | 1738 | 57.5167 | no |
+| 2 | 0.9711 | 0.9729 | 1418 | 48.3789 | YES |
+| 3 | 0.9720 | 0.9731 | 1108 | 39.0869 | YES |
+| 4 | 0.9714 | 0.9745 | 1108 | 39.1062 | YES |
+| 5 | 0.9544 | 0.9555 | 1707 | 57.4222 | no |
+Hyperparameters sampled by mnist_patched:
+  trial 1: {"beta2": 0.98, "conv_mode": false, "dropout_rate": 0.1, "label_smoothing": 0.0, "learning_rate": 0.0003625302710601505, "matrix_lr": 0.005226460321306265, "ns_steps": 3, "one_minus_beta1": 0.024721790951345128, "warmup_factor": 0.1, "weight_decay": 0.023592281994913967}
+  trial 2: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.0006880126064024716, "matrix_lr": 0.004918424919352907, "ns_steps": 5, "one_minus_beta1": 0.06057653936573821, "warmup_factor": 0.05, "weight_decay": 0.031438935364615735}
+  trial 3: {"beta2": 0.98, "conv_mode": true, "dropout_rate": 0.1, "label_smoothing": 0.1, "learning_rate": 0.0004948747615659228, "matrix_lr": 0.008885863371044304, "ns_steps": 5, "one_minus_beta1": 0.060163525804631544, "warmup_factor": 0.05, "weight_decay": 0.00046619282772035703}
+  trial 4: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.0028167678820164997, "matrix_lr": 0.011660646504125575, "ns_steps": 3, "one_minus_beta1": 0.013773492365887447, "warmup_factor": 0.1, "weight_decay": 0.04430089712621466}
+  trial 5: {"beta2": 0.98, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.0001590711972858034, "matrix_lr": 0.007195454712905053, "ns_steps": 5, "one_minus_beta1": 0.17254204466932138, "warmup_factor": 0.1, "weight_decay": 0.00023107265117578728}
+I1211 11:14:22.558849 138596614456064 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:15:47.422739 138596614456064 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0003625302710601505, matrix_lr=0.005226460321306265, one_minus_beta1=0.024721790951345128, beta2=0.98, weight_decay=0.023592281994913967, warmup_factor=0.1, ns_steps=3, conv_mode=False, label_smoothing=0.0, dropout_rate=0.1)
+I1211 11:15:47.423224 138596614456064 submission_runner.py:724] Timing: 66.687903881073
+I1211 11:15:47.423416 138596614456064 submission_runner.py:857] Final mnist score: 0
+I1211 11:15:57.962825 140554399597312 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:17:03.119981 140554399597312 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0006880126064024716, matrix_lr=0.004918424919352907, one_minus_beta1=0.06057653936573821, beta2=0.99, weight_decay=0.031438935364615735, warmup_factor=0.05, ns_steps=5, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:17:03.120544 140554399597312 submission_runner.py:724] Timing: 48.3789484500885
+I1211 11:17:03.120834 140554399597312 submission_runner.py:857] Final mnist score: 0
+I1211 11:17:13.594366 135766600614656 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:18:08.259010 135766600614656 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0004948747615659228, matrix_lr=0.008885863371044304, one_minus_beta1=0.060163525804631544, beta2=0.98, weight_decay=0.00046619282772035703, warmup_factor=0.05, ns_steps=5, conv_mode=True, label_smoothing=0.1, dropout_rate=0.1)
+I1211 11:18:08.259527 135766600614656 submission_runner.py:724] Timing: 39.08690595626831
+I1211 11:18:08.259860 135766600614656 submission_runner.py:857] Final mnist score: 0
+I1211 11:18:18.662612 132255306248960 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:19:13.220091 132255306248960 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0028167678820164997, matrix_lr=0.011660646504125575, one_minus_beta1=0.013773492365887447, beta2=0.99, weight_decay=0.04430089712621466, warmup_factor=0.1, ns_steps=3, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:19:13.221366 132255306248960 submission_runner.py:724] Timing: 39.10623264312744
+I1211 11:19:13.221702 132255306248960 submission_runner.py:857] Final mnist score: 0
+I1211 11:19:23.708563 136728000307968 submission_runner.py:669] Using RNG seed 20261211
+I1211 11:20:48.578997 136728000307968 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0001590711972858034, matrix_lr=0.007195454712905053, one_minus_beta1=0.17254204466932138, beta2=0.98, weight_decay=0.00023107265117578728, warmup_factor=0.1, ns_steps=5, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:20:48.579530 136728000307968 submission_runner.py:724] Timing: 66.4177873134613
+I1211 11:20:48.579726 136728000307968 submission_runner.py:857] Final mnist score: 0
+
+
+==============================================================================
+6. MNIST matrix_lr sweep on the pristine harness (fixed configs)
+==============================================================================
+
+mnist_matrix_lr_sweep (validation target 0.97):
+
+| trial | best validation | test | step | submission s | target |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0.9560 | 0.9570 | 1752 | 57.4855 | no |
+| 2 | 0.9470 | 0.9488 | 1749 | 57.4944 | no |
+| 3 | 0.9351 | 0.9382 | 1760 | 57.1927 | no |
+Hyperparameters sampled by mnist_matrix_lr_sweep:
+  trial 1: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.001, "matrix_lr": 0.003, "ns_steps": 5, "one_minus_beta1": 0.1, "warmup_factor": 0.05, "weight_decay": 0.0001}
+  trial 2: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.001, "matrix_lr": 0.01, "ns_steps": 5, "one_minus_beta1": 0.1, "warmup_factor": 0.05, "weight_decay": 0.0001}
+  trial 3: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.001, "matrix_lr": 0.03, "ns_steps": 5, "one_minus_beta1": 0.1, "warmup_factor": 0.05, "weight_decay": 0.0001}
+I1211 11:22:23.787186 134072680493824 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.001, matrix_lr=0.003, one_minus_beta1=0.1, beta2=0.99, weight_decay=0.0001, warmup_factor=0.05, ns_steps=5, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:22:23.787863 134072680493824 submission_runner.py:724] Timing: 66.52414536476135
+I1211 11:23:59.075391 137568941175552 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.001, matrix_lr=0.01, one_minus_beta1=0.1, beta2=0.99, weight_decay=0.0001, warmup_factor=0.05, ns_steps=5, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:23:59.075875 137568941175552 submission_runner.py:724] Timing: 66.5884485244751
+I1211 11:25:34.093858 137962960831232 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.001, matrix_lr=0.03, one_minus_beta1=0.1, beta2=0.99, weight_decay=0.0001, warmup_factor=0.05, ns_steps=5, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:25:34.096800 137962960831232 submission_runner.py:724] Timing: 66.11387348175049
+
+
+==============================================================================
+7. CIFAR, pristine harness (reproduces the AttributeError)
+==============================================================================
+
 Traceback (most recent call last):
-  File "C:\Users\Suhail\Desktop\furqan\algorithmic-efficiency\submission_runner.py", line 873, in <module>
-    app.run(main)
-    ~~~~~~~^^^^^^
-  File "C:\Users\Suhail\Desktop\furqan\algorithmic-efficiency\.venv\Lib\site-packages\absl\app.py", line 410, in run
-    _run_main(main, args)
-    ~~~~~~~~~^^^^^^^^^^^^
-  File "C:\Users\Suhail\Desktop\furqan\algorithmic-efficiency\.venv\Lib\site-packages\absl\app.py", line 355, in 
-_run_main
-    sys.exit(main(argv))
-             ~~~~^^^^^^
-  File "C:\Users\Suhail\Desktop\furqan\algorithmic-efficiency\submission_runner.py", line 838, in main
-    score = score_submission_on_workload(
-      workload=workload,
-    ...<15 lines>...
-      skip_evals=FLAGS.skip_evals,
-    )
-  File "C:\Users\Suhail\Desktop\furqan\algorithmic-efficiency\submission_runner.py", line 697, in 
-score_submission_on_workload
-    timing, metrics = train_once(
-                      ~~~~~~~~~~^
-      workload,
-      ^^^^^^^^^
-    ...<16 lines>...
-      skip_evals=skip_evals,
-      ^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "C:\Users\Suhail\Desktop\furqan\algorithmic-efficiency\submission_runner.py", line 248, in train_once
-    input_queue = workload._build_input_queue(
-      data_rng, 'train', data_dir=data_dir, global_batch_size=global_batch_size
-    )
-  File "C:\Users\Suhail\Desktop\furqan\algorithmic-efficiency\algoperf\workloads\cifar\workload.py", line 123, in 
-_build_input_queue
-    return self._build_dataset(
-           ~~~~~~~~~~~~~~~~~~~^
-      data_rng, split, data_dir, global_batch_size, cache, repeat_final_dataset
-      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-    )
-    ^
-  File "C:\Users\Suhail\Desktop\furqan\algorithmic-efficiency\algoperf\workloads\cifar\cifar_pytorch\workload.py", 
-line 118, in _build_dataset
     dataloader = data_utils.dataloader_iterator_wrapper(dataloader, DEVICE)
-                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AttributeError: module 'algoperf.data_utils' has no attribute 'dataloader_iterator_wrapper'
-=== CIFAR EXIT: 1 ===
-CifarWorkload ResNet-18 TITAN step check (conv_mode=False): PASSED
-CifarWorkload ResNet-18 TITAN step check (conv_mode=True): PASSED
 
-=== 5. Criteo1TB embedding_chunk_i, output-head routing & decoupled matrix_lr verification ===
-Param groups: [({'weight_decay': 0.0001, 'matrix_mode': True, 'conv_mode': False, 'lr': 1e-12, 'matrix_scale': True, 'initial_lr': 0.01}, [(16, 16), (16, 16)]), ({'weight_decay': 0.0001, 'matrix_mode': False, 'conv_mode': False, 'lr': 1e-13, 'matrix_scale': True, 'initial_lr': 0.001}, [(64, 16), (64, 16), (16,), (16,), (1, 16), (1,)])]
+
+==============================================================================
+8. CIFAR pipeline smoke test (20 steps, patched harness)
+==============================================================================
+
+I1211 10:57:27.264647 135738123252480 submission_runner.py:359] Starting training loop.
+
+
+==============================================================================
+9. CIFAR screening at the cosine horizon (5 requested; 1 completed before the image's SIGFPE)
+==============================================================================
+
+cifar_screening (validation target 0.85):
+
+| trial | best validation | test | step | submission s | target |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0.8930 | 0.8835 | 5000 | 531.7116 | YES |
+Hyperparameters sampled by cifar_screening:
+  trial 1: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.0028167678820164997, "matrix_lr": 0.011660646504125575, "ns_steps": 3, "one_minus_beta1": 0.013773492365887447, "warmup_factor": 0.1, "weight_decay": 0.04430089712621466}
+<log missing>
+
+
+==============================================================================
+10. CIFAR official-budget confirmation (patched harness)
+==============================================================================
+
+cifar_official (validation target 0.85):
+
+| trial | best validation | test | step | submission s | target |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0.8920 | 0.8835 | 5605 | 602.5719 | YES |
+Hyperparameters sampled by cifar_official:
+  trial 1: {"beta2": 0.99, "conv_mode": false, "dropout_rate": 0.0, "label_smoothing": 0.0, "learning_rate": 0.0028167678820164997, "matrix_lr": 0.011660646504125575, "ns_steps": 3, "one_minus_beta1": 0.013773492365887447, "warmup_factor": 0.1, "weight_decay": 0.04430089712621466}
+I1211 11:17:54.401875 135840520356608 submission_runner.py:722] Hyperparameters: Hyperparameters(learning_rate=0.0028167678820164997, matrix_lr=0.011660646504125575, one_minus_beta1=0.013773492365887447, beta2=0.99, weight_decay=0.04430089712621466, warmup_factor=0.1, ns_steps=3, conv_mode=False, label_smoothing=0.0, dropout_rate=0.0)
+I1211 11:17:54.402091 135840520356608 submission_runner.py:724] Timing: 602.5718820095062
+I1211 11:17:54.402278 135840520356608 submission_runner.py:857] Final cifar score: 0
+
+
+==============================================================================
+11. Criteo1TB-style parameter routing check
+==============================================================================
+
+param groups:
+{'matrix_mode': True, 'initial_lr': 0.01, 'lr': 1e-12, 'weight_decay': 0.0001, 'shapes': [(16, 16), (16, 16)]}
+{'matrix_mode': False, 'initial_lr': 0.001, 'lr': 1e-13, 'weight_decay': 0.0001, 'shapes': [(64, 16), (64, 16), (16,), (16,), (1, 16), (1,)]}
 Criteo1TB decoupled LR + routing + step verification: PASSED
+
+
+==============================================================================
+12. Upstream patches
+==============================================================================
+
+--- cifar_prefetched_wrapper.patch ---
+# Restore the CIFAR PyTorch input pipeline (PrefetchedWrapper)
+# Upstream: https://github.com/mlcommons/algorithmic-efficiency.git @ 58491177c1a0cfcf75f6b2331c512a7d6facd842
+# Apply from the repository root: `git apply -p1 algoperf_submission/patches/cifar_prefetched_wrapper.patch`.
+--- a/algoperf/workloads/cifar/cifar_pytorch/workload.py
++++ b/algoperf/workloads/cifar/cifar_pytorch/workload.py
+@@ -114,8 +114,8 @@
+       pin_memory=True,
+       drop_last=is_train,
+     )
++    dataloader = data_utils.PrefetchedWrapper(dataloader, DEVICE)
+     dataloader = data_utils.cycle(dataloader, custom_sampler=USE_PYTORCH_DDP)
+-    dataloader = data_utils.dataloader_iterator_wrapper(dataloader, DEVICE)
+     return dataloader
+ 
+   def init_model_fn(self, rng: spec.RandomState) -> spec.ModelInitState:
+
+
+--- mnist_input_scaling.patch ---
+# Scale TFDS MNIST uint8 pixels to [0, 1] before normalization
+# Upstream: https://github.com/mlcommons/algorithmic-efficiency.git @ 58491177c1a0cfcf75f6b2331c512a7d6facd842
+# Apply from the repository root: `git apply -p1 algoperf_submission/patches/mnist_input_scaling.patch`.
+--- a/algoperf/workloads/mnist/workload.py
++++ b/algoperf/workloads/mnist/workload.py
+@@ -18,7 +18,7 @@
+ 
+ 
+ def _normalize(image: spec.Tensor, mean: float, stddev: float) -> spec.Tensor:
+-  return (tf.cast(image, tf.float32) - mean) / stddev
++  return (tf.cast(image, tf.float32) / 255.0 - mean) / stddev
+ 
+ 
+ def _build_mnist_dataset(
+
+
+==============================================================================
+13. Kernel status
+==============================================================================
+
+{
+  "checks": {
+    "mode": "checks",
+    "status": "ok",
+    "titan_sha": "831299a1cf1154453458778c8354687356a88a9a",
+    "benchmark_sha": "58491177c1a0cfcf75f6b2331c512a7d6facd842",
+    "elapsed_sec": 144.8,
+    "summary": "### checks_mnist_2step (validation target 0.97)\ntrial 1: validation=0.077000 test=0.071700 step=1 submission_time=1.715722 reached=False\n  hparams: {\"beta2\": 0.99, \"conv_mode\": false, \"dropout_rate\": 0.0, \"label_smoothing\": 0.0, \"learning_rate\": 0.0006880126064024716, \"matrix_lr\": 0.004918424919352907, \"ns_steps\": 5, \"one_minus_beta1\": 0.06057653936573821, \"warmup_factor\": 0.05, \"weight_decay\": 0.031438935364615735}\nresult: target NOT reached\n\n"
+  },
+  "mnist": {
+    "mode": "mnist",
+    "status": "ok",
+    "titan_sha": "831299a1cf1154453458778c8354687356a88a9a",
+    "benchmark_sha": "58491177c1a0cfcf75f6b2331c512a7d6facd842",
+    "elapsed_sec": 1277.2
+  },
+  "cifar": {
+    "mode": "cifar",
+    "status": "ok",
+    "titan_sha": "d72de5e78af109628e1034d6d1b5bba0e376f317",
+    "benchmark_sha": "58491177c1a0cfcf75f6b2331c512a7d6facd842",
+    "elapsed_sec": 2275.5
+  }
+}
+
