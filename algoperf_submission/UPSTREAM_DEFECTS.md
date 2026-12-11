@@ -112,4 +112,4 @@ The verification therefore runs one tuning configuration per process
 ([`kaggle/algoperf_dev`](../kaggle/algoperf_dev)); the official evaluator's
 environment is not affected by this workaround.
 
-Upstream report: <!-- link added after the GitHub issue is opened -->
+Upstream report: [mlcommons/algorithmic-efficiency#933](https://github.com/mlcommons/algorithmic-efficiency/issues/933); fix PR [#934](https://github.com/mlcommons/algorithmic-efficiency/pull/934).

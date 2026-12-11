@@ -272,8 +272,12 @@ TITAN_OptimizerBench_Local_Kaggle/
 │   ├── titan_optimizer.py                 # Bundled canonical TITAN optimizer for standalone packaging
 │   ├── submission.py                      # get_batch_size, init_optimizer_state, update_params, prepare_for_eval, data_selection
 │   ├── tuning_search_space.json           # Workload-agnostic external tuning search space
-│   ├── dev_verification.log               # submission_checker.py, 3-trial mnist dev run & Criteo1TB routing log
-│   └── README.md                          # AlgoPerf local dev testing & submission instructions
+│   ├── dev_verification.log               # Kaggle (CPU + 2x T4) mnist/cifar dev-workload evidence (issues #9/#10)
+│   ├── UPSTREAM_DEFECTS.md                # The two benchmark defects found, with reproducing patches
+│   ├── patches/                           # One-line fixes for mnist input scaling and the CIFAR PyTorch loader
+│   └── README.md                          # AlgoPerf design choices, results & reproduction instructions
+│
+├── kaggle/algoperf_dev/                   # Reproducible Kaggle kernels that produced the dev verification log
 │
 ├── exp1_cifar10_resnet18_main.py          # Experiment 1: Table I, Fig 1(b), Fig 2(a)
 ├── exp2_fmnist_cnn4_main.py               # Experiment 2: Table II, Fig 2(b)
@@ -377,7 +381,7 @@ python exp1_cifar10_resnet18_main.py --hparams-json titan_optuna_results/hparams
 ```
 
 ### E. AlgoPerf Submission (`algoperf_submission/`)
-See [`algoperf_submission/README.md`](algoperf_submission/README.md) for instructions on copying [`algoperf_submission/`](algoperf_submission) (`submission.py`, `titan_optimizer.py`, `tuning_search_space.json`, `requirements.txt`, `__init__.py`) into `mlcommons/algorithmic-efficiency`, running `algorithms/submission_checker.py`, and testing locally (`algoperf_submission/dev_verification.log`).
+The external-tuning submission is packaged in [`algoperf_submission/`](algoperf_submission). See its [`README.md`](algoperf_submission/README.md) for the design choices, the tuning search space, the measured development-workload results and the reproduction commands. The `mnist` and `cifar` development workloads were re-run on Kaggle (CPU checks + 2x T4) and committed in [`dev_verification.log`](algoperf_submission/dev_verification.log); the harness that reproduces them is [`kaggle/algoperf_dev/`](kaggle/algoperf_dev). Producing the evidence surfaced two defects in `mlcommons/algorithmic-efficiency@58491177` — unscaled MNIST inputs and a broken CIFAR PyTorch input pipeline — fixed by [`algoperf_submission/patches/`](algoperf_submission/patches) and reported upstream ([issue #933](https://github.com/mlcommons/algorithmic-efficiency/issues/933), [fix PR #934](https://github.com/mlcommons/algorithmic-efficiency/pull/934)). Submission PR: [mlcommons/submissions_algorithms#62](https://github.com/mlcommons/submissions_algorithms/pull/62), with the MLCommons CLA check passing.
 
 ---
 
