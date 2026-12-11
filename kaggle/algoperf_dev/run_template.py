@@ -184,13 +184,20 @@ def install_environment() -> None:
     versions = probe_modules()
     log("preinstalled versions: " + json.dumps(versions, sort_keys=True))
 
+    py313 = sys.version_info >= (3, 13)
     installs = []
     if versions.get("tensorflow") is None:
-        installs.extend(["tensorflow-cpu==2.19.0", "numpy==2.0.2"])
+        # TensorFlow 2.19 has no cp313 wheels; the Kaggle image's Python is
+        # 3.13, so fall back to the latest compatible release there.
+        installs.append("tensorflow-cpu" if py313 else "tensorflow-cpu==2.19.0")
+        if not py313:
+            installs.append("numpy==2.0.2")
     if versions.get("tensorflow_datasets") is None:
-        installs.append("tensorflow-datasets==4.9.9")
+        installs.append(
+            "tensorflow-datasets" if py313 else "tensorflow-datasets==4.9.9"
+        )
     if versions.get("jax") is None:
-        installs.append("jax==0.7.0")
+        installs.append("jax")
     if versions.get("absl") is None:
         installs.append("absl-py==2.1.0")
     if versions.get("clu") is None:
@@ -254,17 +261,16 @@ def install_environment() -> None:
     if code != 0:
         log("import smoke failed; installing the full pinned environment")
         full = [
-            "numpy==2.0.2",
-            "tensorflow-cpu==2.19.0",
-            "tensorflow-datasets==4.9.9",
-            "jax==0.7.0",
+            "numpy",
+            "tensorflow-cpu",
+            "tensorflow-datasets",
+            "jax",
             "absl-py==2.1.0",
             "clu==0.0.12",
             "gputil==1.4.0",
             "psutil==6.1.0",
             "tensorboard",
             "pandas",
-            "tensorflow-probability==0.20.0",
         ]
         run(
             [sys.executable, "-m", "pip", "install", *pip_flags, *full],
