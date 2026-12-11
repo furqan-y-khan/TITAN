@@ -1,0 +1,15 @@
+# Restore the CIFAR PyTorch input pipeline (PrefetchedWrapper)
+# Upstream: https://github.com/mlcommons/algorithmic-efficiency.git @ 58491177c1a0cfcf75f6b2331c512a7d6facd842
+# Apply from the repository root: `git apply -p1 algoperf_submission/patches/cifar_prefetched_wrapper.patch`.
+--- a/algoperf/workloads/cifar/cifar_pytorch/workload.py
++++ b/algoperf/workloads/cifar/cifar_pytorch/workload.py
+@@ -114,8 +114,8 @@
+       pin_memory=True,
+       drop_last=is_train,
+     )
++    dataloader = data_utils.PrefetchedWrapper(dataloader, DEVICE)
+     dataloader = data_utils.cycle(dataloader, custom_sampler=USE_PYTORCH_DDP)
+-    dataloader = data_utils.dataloader_iterator_wrapper(dataloader, DEVICE)
+     return dataloader
+ 
+   def init_model_fn(self, rng: spec.RandomState) -> spec.ModelInitState:

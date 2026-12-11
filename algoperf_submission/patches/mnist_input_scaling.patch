@@ -1,0 +1,14 @@
+# Scale TFDS MNIST uint8 pixels to [0, 1] before normalization
+# Upstream: https://github.com/mlcommons/algorithmic-efficiency.git @ 58491177c1a0cfcf75f6b2331c512a7d6facd842
+# Apply from the repository root: `git apply -p1 algoperf_submission/patches/mnist_input_scaling.patch`.
+--- a/algoperf/workloads/mnist/workload.py
++++ b/algoperf/workloads/mnist/workload.py
+@@ -18,7 +18,7 @@
+ 
+ 
+ def _normalize(image: spec.Tensor, mean: float, stddev: float) -> spec.Tensor:
+-  return (tf.cast(image, tf.float32) - mean) / stddev
++  return (tf.cast(image, tf.float32) / 255.0 - mean) / stddev
+ 
+ 
+ def _build_mnist_dataset(
