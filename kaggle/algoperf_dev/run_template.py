@@ -548,6 +548,79 @@ def run_and_parse(
     return code, trials
 
 
+def generate_halton_configs(count: int) -> list:
+    """Sample `count` external-tuning configs with the benchmark's own sampler."""
+    search_space_abs = os.path.join(BENCH, SUBMISSION_SEARCH_SPACE_REL)
+    code = (
+        "import json\n"
+        "from algoperf import halton\n"
+        f"space = json.load(open({search_space_abs!r}))\n"
+        f"configs = halton.generate_search(space, {count})\n"
+        "print('HALTON_JSON=' + json.dumps([c._asdict() for c in configs]))\n"
+    )
+    log_path = os.path.join(LOGS, f"halton_{count}.log")
+    run([sys.executable, "-c", code], log_path, cwd=BENCH, timeout=600)
+    match = re.search(r"HALTON_JSON=(\[.*\])", _read(log_path))
+    if not match:
+        raise RuntimeError("failed to generate Halton configs")
+    configs = json.loads(match.group(1))
+    _write(
+        os.path.join(LOGS, f"halton_{count}.json"),
+        json.dumps(configs, indent=2) + "\n",
+        mode="w",
+    )
+    paths = []
+    for index, config in enumerate(configs):
+        path = os.path.join(SEARCH_SPACES, f"halton{count}_{index:02d}.json")
+        write_list_search_space(path, [config])
+        paths.append(path)
+    log("Halton configs: " + json.dumps(configs, sort_keys=True))
+    return paths
+
+
+def run_config_sequence(
+    label: str,
+    workload: str,
+    config_paths: list,
+    extra: tuple = (),
+    timeout: int = 900,
+) -> list:
+    """Run one tuning trial per subprocess and aggregate the parsed trials."""
+    target = TARGETS[workload]
+    combined = []
+    for index, config_path in enumerate(config_paths):
+        name = f"{label}_{index + 1:02d}"
+        log_path = os.path.join(LOGS, f"{name}.log")
+        code = run(
+            runner_command(workload, 1, config_path, name, extra),
+            log_path,
+            cwd=BENCH,
+            timeout=timeout,
+        )
+        for trial in parse_trials(log_path):
+            trial["trial"] = len(combined) + 1
+            trial["config_file"] = os.path.basename(config_path)
+            trial["exit_code"] = code
+            combined.append(trial)
+    summary = summarize(label, target, combined)
+    log(summary)
+    _write(os.path.join(LOGS, "summary.txt"), summary + "\n\n")
+    with open(
+        os.path.join(LOGS, f"{label}.json"), "w", encoding="utf-8"
+    ) as handle:
+        json.dump(
+            {
+                "label": label,
+                "workload": workload,
+                "target": target,
+                "trials": combined,
+            },
+            handle,
+            indent=2,
+        )
+    return combined
+
+
 def write_list_search_space(path: str, configs: list) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as handle:
@@ -637,53 +710,42 @@ def do_checks() -> None:
 
 def do_mnist() -> None:
     prepare_mnist_data()
+    configs = generate_halton_configs(5)
 
-    section("MNIST unpatched harness (5 trials)")
-    run_and_parse(
-        "mnist_unpatched",
-        "mnist",
-        runner_command(
-            "mnist", 5, SUBMISSION_SEARCH_SPACE_REL, "mnist_unpatched"
-        ),
-        timeout=2400,
-    )
+    # The upstream submission_runner clears the CUDA workspace at the start of
+    # every tuning trial and crashes with SIGFPE on the second call in this
+    # Kaggle image.  One process per config sidesteps the runner bug while
+    # still evaluating the exact configs the external tuning ruleset samples.
+    section("MNIST pristine harness (5 sampled configs, one process each)")
+    run_config_sequence("mnist_unpatched", "mnist", configs, timeout=600)
 
-    section("MNIST with input-scaling patch (5 trials)")
+    section("MNIST with input-scaling patch (same 5 configs)")
     apply_patch("mnist")
-    run_and_parse(
-        "mnist_patched",
-        "mnist",
-        runner_command("mnist", 5, SUBMISSION_SEARCH_SPACE_REL, "mnist_patched"),
-        timeout=2400,
-    )
-    restore_patch("mnist")
+    try:
+        run_config_sequence("mnist_patched", "mnist", configs, timeout=600)
+    finally:
+        restore_patch("mnist")
 
-    section("MNIST matrix-LR sweep on the unpatched harness")
-    sweep = []
+    section("MNIST matrix-LR sweep on the pristine harness")
+    sweep_paths = []
     for matrix_lr in (3e-3, 1e-2, 3e-2):
-        sweep.append(
-            {
-                "learning_rate": 1e-3,
-                "matrix_lr": matrix_lr,
-                "one_minus_beta1": 0.1,
-                "beta2": 0.99,
-                "weight_decay": 1e-4,
-                "warmup_factor": 0.05,
-                "ns_steps": 5,
-                "conv_mode": False,
-                "label_smoothing": 0.0,
-                "dropout_rate": 0.0,
-            }
-        )
-    sweep_path = os.path.join(SEARCH_SPACES, "mnist_matrix_lr_sweep.json")
-    write_list_search_space(sweep_path, sweep)
-    run_and_parse(
-        "mnist_matrix_lr_sweep",
-        "mnist",
-        runner_command(
-            "mnist", len(sweep), sweep_path, "mnist_matrix_lr_sweep"
-        ),
-        timeout=2400,
+        config = {
+            "learning_rate": 1e-3,
+            "matrix_lr": matrix_lr,
+            "one_minus_beta1": 0.1,
+            "beta2": 0.99,
+            "weight_decay": 1e-4,
+            "warmup_factor": 0.05,
+            "ns_steps": 5,
+            "conv_mode": False,
+            "label_smoothing": 0.0,
+            "dropout_rate": 0.0,
+        }
+        path = os.path.join(SEARCH_SPACES, f"mnist_sweep_{matrix_lr:g}.json")
+        write_list_search_space(path, [config])
+        sweep_paths.append(path)
+    run_config_sequence(
+        "mnist_matrix_lr_sweep", "mnist", sweep_paths, timeout=600
     )
 
 
@@ -735,18 +797,14 @@ def do_cifar() -> None:
         timeout=1800,
     )
 
-    section("CIFAR screening at the cosine horizon (5 configs)")
-    code, trials = run_and_parse(
+    section("CIFAR screening at the cosine horizon (5 sampled configs)")
+    configs = generate_halton_configs(5)
+    trials = run_config_sequence(
         "cifar_screening",
         "cifar",
-        runner_command(
-            "cifar",
-            5,
-            SUBMISSION_SEARCH_SPACE_REL,
-            "cifar_screening",
-            ("--max_global_steps=5000",),
-        ),
-        timeout=9000,
+        configs,
+        extra=("--max_global_steps=5000",),
+        timeout=2400,
     )
     target = TARGETS["cifar"]
     winners = [
